@@ -87,6 +87,8 @@ private:
     static void onBootloaderClicked(lv_event_t *event);
     static void onRebootClicked(lv_event_t *event);
     static void applyUSBResult(void *arg);
+    // Dựng chuỗi _usb_info (Model/SN/.../Camera/Face ID/Pin) từ trạng thái transport hiện tại.
+    static void buildUsbInfoRows(HCCHome *app);
     static void onModuleClicked(lv_event_t *event);
     static void onRffeClicked(lv_event_t *event);
     static void onSpmiClicked(lv_event_t *event);
@@ -229,6 +231,8 @@ private:
     bool _usb_new_device_pending;
     // Rising-edge guard so the encrypted-session info is rendered once per connection.
     bool _usb_session_reported;
+    // Pin (GasGauge) đến bất đồng bộ sau session: guard để dựng lại _usb_info 1 lần khi có.
+    bool _usb_battery_reported;
     // App closed while a device is still attached: defer client shutdown until it is removed,
     // so the host stack never frees a present device (which later aborts in the hub driver).
     bool _usb_close_pending;
