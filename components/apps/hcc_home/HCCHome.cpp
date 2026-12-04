@@ -298,15 +298,14 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         const int cyc = app->_usb_transport.batteryCycleCount();
         const int des = app->_usb_transport.batteryDesignCapacity();
         const int fcc = app->_usb_transport.batteryFullChargeCapacity();
-        // Có mAh thô (DesignCapacity + dung lượng sạc đầy, từ node AppleSmartBattery hoặc iOS cũ):
-        // % dung lượng tối đa = fcc/des (THẬT, khớp Cài đặt > Pin). Nếu chỉ có giá trị bị ghim =100
-        // (GasGauge "All" trên iOS mới) thì fcc<=100 -> KHÔNG hiển thị % để tránh báo sai, chỉ hiện lần sạc.
-        const bool have_mah = (des > 0 && fcc > 200);
-        int maxcap = have_mah ? static_cast<int>((static_cast<int64_t>(fcc) * 100) / des) : -1;
+        // Node AppleSmartBattery cho dung lượng thô (DesignCapacity + AppleRawMaxCapacity, đơn vị gauge
+        // ~gấp đôi mAh nên KHÔNG in số, chỉ lấy TỈ LỆ): % dung lượng tối đa = fcc/des (THẬT, khớp Cài
+        // đặt > Pin). Nếu chỉ có giá trị bị ghim =100 (GasGauge "All" iOS mới) thì fcc<=100 -> bỏ %.
+        const bool have_ratio = (des > 0 && fcc > 200);
+        int maxcap = have_ratio ? static_cast<int>((static_cast<int64_t>(fcc) * 100) / des) : -1;
         size_t n = 0;
         if (maxcap >= 0) {
-            n += snprintf(batt + n, sizeof(batt) - n, "%d%% dung lượng tối đa (%d/%dmAh)",
-                          maxcap, fcc, des);
+            n += snprintf(batt + n, sizeof(batt) - n, "%d%% dung lượng tối đa", maxcap);
         }
         if (cyc >= 0 && n < sizeof(batt)) {
             n += snprintf(batt + n, sizeof(batt) - n, "%s%d lần sạc", n > 0 ? " · " : "", cyc);
@@ -327,6 +326,7 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         {"Camera trước", cam_front != nullptr ? cam_front : ""},
         {"Face ID/Touch ID", bio != nullptr ? bio : ""},
         {"Pin", batt},
+        {"Serial pin", app->_usb_transport.batterySerial()},
     };
     size_t len = 0;
     app->_usb_info[0] = '\0';
