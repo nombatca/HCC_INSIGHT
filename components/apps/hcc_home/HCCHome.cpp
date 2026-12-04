@@ -292,21 +292,31 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
     const char *bio = appleBiometric(product_type);
 
     // Pin (GasGauge): độ chai = FullChargeCapacity / DesignCapacity. "" nếu chưa có -> hiển thị "-".
-    char batt[72];
+    char batt[96];
     batt[0] = '\0';
     if (app->_usb_transport.batteryAvailable()) {
         const int cyc = app->_usb_transport.batteryCycleCount();
         const int des = app->_usb_transport.batteryDesignCapacity();
         const int fcc = app->_usb_transport.batteryFullChargeCapacity();
-        const int health = (des > 0 && fcc > 0)
-                               ? static_cast<int>((static_cast<int64_t>(fcc) * 100) / des)
-                               : -1;
-        if (health >= 0 && cyc >= 0) {
-            snprintf(batt, sizeof(batt), "%d%% do chai · %d lan sac (%d/%dmAh)", health, cyc, fcc, des);
-        } else if (health >= 0) {
-            snprintf(batt, sizeof(batt), "%d%% do chai (%d/%dmAh)", health, fcc, des);
-        } else if (cyc >= 0) {
-            snprintf(batt, sizeof(batt), "%d lan sac", cyc);
+        // iOS cũ: FullChargeCapacity & DesignCapacity theo mAh -> % = fcc/des.
+        // iOS mới (>=16, vd iPhone16,2 iOS 27): chỉ trả FullChargeCapacity = % dung lượng tối đa
+        // (0..100), không còn mAh thô (DesignCapacity vắng).
+        const bool have_mah = (des > 0 && fcc > 200);
+        int maxcap = -1;  // % dung lượng tối đa (giống Cài đặt > Pin)
+        if (have_mah) {
+            maxcap = static_cast<int>((static_cast<int64_t>(fcc) * 100) / des);
+        } else if (fcc >= 0 && fcc <= 100) {
+            maxcap = fcc;
+        }
+        size_t n = 0;
+        if (maxcap >= 0) {
+            n += snprintf(batt + n, sizeof(batt) - n, "%d%% dung lượng tối đa", maxcap);
+        }
+        if (cyc >= 0 && n < sizeof(batt)) {
+            n += snprintf(batt + n, sizeof(batt) - n, "%s%d lần sạc", n > 0 ? " · " : "", cyc);
+        }
+        if (have_mah && n < sizeof(batt)) {
+            n += snprintf(batt + n, sizeof(batt) - n, " (%d/%dmAh)", fcc, des);
         }
     }
 
