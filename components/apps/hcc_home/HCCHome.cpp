@@ -274,6 +274,67 @@ static const char *appleBiometric(const char *product_type)
     return nullptr;
 }
 
+// Dựng _usb_info từ trạng thái transport hiện tại. Gọi khi session sẵn sàng, và gọi lại khi pin
+// (GasGauge) tới (bất đồng bộ) để thêm dòng "Pin". An toàn gọi nhiều lần.
+void HCCHome::buildUsbInfoRows(HCCHome *app)
+{
+    const char *product_type = app->_usb_transport.productType();
+    const char *model_name = appleModelName(product_type);
+    char model[80];
+    if (model_name != nullptr) {
+        snprintf(model, sizeof(model), "%s (%s)", model_name, product_type);
+    } else {
+        snprintf(model, sizeof(model), "%s", product_type);
+    }
+    const char *cam_rear = nullptr;
+    const char *cam_front = nullptr;
+    appleCameraSpec(product_type, &cam_rear, &cam_front);
+    const char *bio = appleBiometric(product_type);
+
+    // Pin (GasGauge): độ chai = FullChargeCapacity / DesignCapacity. "" nếu chưa có -> hiển thị "-".
+    char batt[72];
+    batt[0] = '\0';
+    if (app->_usb_transport.batteryAvailable()) {
+        const int cyc = app->_usb_transport.batteryCycleCount();
+        const int des = app->_usb_transport.batteryDesignCapacity();
+        const int fcc = app->_usb_transport.batteryFullChargeCapacity();
+        const int health = (des > 0 && fcc > 0)
+                               ? static_cast<int>((static_cast<int64_t>(fcc) * 100) / des)
+                               : -1;
+        if (health >= 0 && cyc >= 0) {
+            snprintf(batt, sizeof(batt), "%d%% do chai · %d lan sac (%d/%dmAh)", health, cyc, fcc, des);
+        } else if (health >= 0) {
+            snprintf(batt, sizeof(batt), "%d%% do chai (%d/%dmAh)", health, fcc, des);
+        } else if (cyc >= 0) {
+            snprintf(batt, sizeof(batt), "%d lan sac", cyc);
+        }
+    }
+
+    const struct {
+        const char *label;
+        const char *value;
+    } rows[] = {
+        {"Model", model},
+        {"SN", app->_usb_transport.serialNumber()},
+        {"IMEI", app->_usb_transport.imei()},
+        {"Wi-Fi", app->_usb_transport.wifiAddress()},
+        {"Bluetooth", app->_usb_transport.bluetoothAddress()},
+        {"Baseband", app->_usb_transport.basebandVersion()},
+        {"Camera sau", cam_rear != nullptr ? cam_rear : ""},
+        {"Camera trước", cam_front != nullptr ? cam_front : ""},
+        {"Face ID/Touch ID", bio != nullptr ? bio : ""},
+        {"Pin", batt},
+    };
+    size_t len = 0;
+    app->_usb_info[0] = '\0';
+    for (const auto &row : rows) {
+        if (len >= sizeof(app->_usb_info)) break;
+        len += snprintf(app->_usb_info + len, sizeof(app->_usb_info) - len, "%s%s: %s",
+                        len == 0 ? "" : "\n", row.label,
+                        row.value[0] != '\0' ? row.value : "-");
+    }
+}
+
 enum class AppleUdidDecodeResult {
     Ok,
     ActualLength,
@@ -854,6 +915,7 @@ HCCHome::HCCHome()
       _usb_new_device_address(0),
       _usb_new_device_pending(false),
       _usb_session_reported(false),
+      _usb_battery_reported(false),
       _usb_close_pending(false),
       _recovery_confirm_pending(false),
       _recovery_confirm_tick(0),
@@ -1333,43 +1395,16 @@ void HCCHome::usbClientTask(void *arg)
         // _usb_info, so the transport strings are read where they are written.
         if (!app->_usb_session_reported && app->_usb_transport.deviceInfoReady()) {
             app->_usb_session_reported = true;
-            // "iPhone 14 Pro Max (iPhone15,3)", or just the raw code when it is not in the table.
-            const char *product_type = app->_usb_transport.productType();
-            const char *model_name = appleModelName(product_type);
-            char model[80];
-            if (model_name != nullptr) {
-                snprintf(model, sizeof(model), "%s (%s)", model_name, product_type);
-            } else {
-                snprintf(model, sizeof(model), "%s", product_type);
-            }
-            // Camera theo model (tham khao sua chua): "-" neu chua co du lieu.
-            const char *cam_rear = nullptr;
-            const char *cam_front = nullptr;
-            appleCameraSpec(product_type, &cam_rear, &cam_front);
-            const char *bio = appleBiometric(product_type);
-            const struct {
-                const char *label;
-                const char *value;
-            } rows[] = {
-                {"Model", model},
-                {"SN", app->_usb_transport.serialNumber()},
-                {"IMEI", app->_usb_transport.imei()},
-                {"Wi-Fi", app->_usb_transport.wifiAddress()},
-                {"Bluetooth", app->_usb_transport.bluetoothAddress()},
-                {"Baseband", app->_usb_transport.basebandVersion()},
-                {"Camera sau", cam_rear != nullptr ? cam_rear : ""},
-                {"Camera trước", cam_front != nullptr ? cam_front : ""},
-                {"Face ID/Touch ID", bio != nullptr ? bio : ""},
-            };
-            size_t len = 0;
-            app->_usb_info[0] = '\0';
-            for (const auto &row : rows) {
-                if (len >= sizeof(app->_usb_info)) break;
-                len += snprintf(app->_usb_info + len, sizeof(app->_usb_info) - len, "%s%s: %s",
-                                len == 0 ? "" : "\n", row.label,
-                                row.value[0] != '\0' ? row.value : "-");
-            }
+            // Dựng Model/SN/.../Camera/Face ID (Pin lúc này thường chưa có -> hiện "-").
+            HCCHome::buildUsbInfoRows(app);
             snprintf(app->_usb_status, sizeof(app->_usb_status), "SESSION READY - iPhone trusted");
+            lv_async_call(HCCHome::applyUSBResult, app);
+        }
+        // Pin (GasGauge) tới sau session: dựng lại _usb_info 1 lần để chèn dòng "Pin" rồi render lại.
+        if (app->_usb_session_reported && !app->_usb_battery_reported &&
+            app->_usb_transport.batteryAvailable()) {
+            app->_usb_battery_reported = true;
+            HCCHome::buildUsbInfoRows(app);
             lv_async_call(HCCHome::applyUSBResult, app);
         }
 
@@ -2152,6 +2187,7 @@ void HCCHome::onUSBClientEvent(const usb_host_client_event_msg_t *event_msg, voi
         app->_usb_new_device_address = event_msg->new_dev.address;
         app->_usb_new_device_pending = true;
         app->_usb_session_reported = false;
+        app->_usb_battery_reported = false;
         app->_recovery_exit_requested = false;
         app->_recovery_exit_active = false;
         app->_recovery_exit_step = 0;
@@ -2177,6 +2213,7 @@ void HCCHome::onUSBClientEvent(const usb_host_client_event_msg_t *event_msg, voi
         app->_usb_vid = 0;
         app->_usb_pid = 0;
         app->_usb_session_reported = false;
+        app->_usb_battery_reported = false;
 
         snprintf(
             app->_usb_status,
