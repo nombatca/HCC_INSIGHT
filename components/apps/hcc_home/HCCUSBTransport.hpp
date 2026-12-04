@@ -422,7 +422,7 @@ private:
     uint8_t _diag_hdr_have = 0;
     uint32_t _diag_frame_remaining = 0;
     uint32_t _diag_printed = 0;
-    uint8_t _diag_head[4096] = {0};   // 4KB đầu của frame để parse (GasGauge...)
+    uint8_t _diag_head[8192] = {0};   // 8KB đầu của frame để parse (GasGauge dung lượng có thể nằm sâu)
     uint32_t _diag_head_len = 0;
     char _diag_line[256] = {0};       // scan theo dòng để lọc node phần cứng
     uint32_t _diag_line_len = 0;

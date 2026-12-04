@@ -4082,10 +4082,26 @@ void HCCUSBTransport::finishDiagFrameHead()
     static char buf[sizeof(_diag_head) + 1];
     memcpy(buf, _diag_head, m);
     buf[m] = '\0';
-    if (strstr(buf, "GasGauge") != nullptr) {
+    const char *gg = strstr(buf, "GasGauge");
+    if (gg != nullptr) {
+        // Dump nguyên cụm GasGauge (~600 ký tự) để thấy TÊN KHÓA THẬT iOS dùng cho dung lượng.
+        printf("[HCC DIAG] GasGauge dump: %.600s\n", gg);
         _batt_cycle = plistIntAfterKey(buf, "CycleCount");
-        _batt_design = plistIntAfterKey(buf, "DesignCapacity");
-        _batt_fcc = plistIntAfterKey(buf, "FullChargeCapacity");
+        // iOS mới doi ten khoa dung luong -> thu nhieu bien the, lay cai dau tien >0.
+        static const char *kDesignKeys[] = {"DesignCapacity"};
+        static const char *kFccKeys[] = {
+            "AppleRawMaxCapacity", "FullChargeCapacity", "NominalChargeCapacity", "MaxCapacity",
+        };
+        _batt_design = -1;
+        for (const char *k : kDesignKeys) {
+            int32_t v = plistIntAfterKey(buf, k);
+            if (v > 0) { _batt_design = v; break; }
+        }
+        _batt_fcc = -1;
+        for (const char *k : kFccKeys) {
+            int32_t v = plistIntAfterKey(buf, k);
+            if (v > 0) { _batt_fcc = v; break; }
+        }
         _battery_available = (_batt_cycle >= 0 || _batt_design >= 0 || _batt_fcc >= 0);
         printf("[HCC DIAG] battery: cycle=%d design=%d fcc=%d\n",
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
