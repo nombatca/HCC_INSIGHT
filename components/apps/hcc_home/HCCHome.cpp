@@ -298,25 +298,18 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         const int cyc = app->_usb_transport.batteryCycleCount();
         const int des = app->_usb_transport.batteryDesignCapacity();
         const int fcc = app->_usb_transport.batteryFullChargeCapacity();
-        // iOS cũ: FullChargeCapacity & DesignCapacity theo mAh -> % = fcc/des.
-        // iOS mới (>=16, vd iPhone16,2 iOS 27): chỉ trả FullChargeCapacity = % dung lượng tối đa
-        // (0..100), không còn mAh thô (DesignCapacity vắng).
+        // Có mAh thô (DesignCapacity + dung lượng sạc đầy, từ node AppleSmartBattery hoặc iOS cũ):
+        // % dung lượng tối đa = fcc/des (THẬT, khớp Cài đặt > Pin). Nếu chỉ có giá trị bị ghim =100
+        // (GasGauge "All" trên iOS mới) thì fcc<=100 -> KHÔNG hiển thị % để tránh báo sai, chỉ hiện lần sạc.
         const bool have_mah = (des > 0 && fcc > 200);
-        int maxcap = -1;  // % dung lượng tối đa (giống Cài đặt > Pin)
-        if (have_mah) {
-            maxcap = static_cast<int>((static_cast<int64_t>(fcc) * 100) / des);
-        } else if (fcc >= 0 && fcc <= 100) {
-            maxcap = fcc;
-        }
+        int maxcap = have_mah ? static_cast<int>((static_cast<int64_t>(fcc) * 100) / des) : -1;
         size_t n = 0;
         if (maxcap >= 0) {
-            n += snprintf(batt + n, sizeof(batt) - n, "%d%% dung lượng tối đa", maxcap);
+            n += snprintf(batt + n, sizeof(batt) - n, "%d%% dung lượng tối đa (%d/%dmAh)",
+                          maxcap, fcc, des);
         }
         if (cyc >= 0 && n < sizeof(batt)) {
             n += snprintf(batt + n, sizeof(batt) - n, "%s%d lần sạc", n > 0 ? " · " : "", cyc);
-        }
-        if (have_mah && n < sizeof(batt)) {
-            n += snprintf(batt + n, sizeof(batt) - n, " (%d/%dmAh)", fcc, des);
         }
     }
 
