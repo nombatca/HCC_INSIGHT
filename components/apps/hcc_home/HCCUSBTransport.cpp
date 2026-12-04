@@ -528,12 +528,14 @@ static constexpr size_t kDiagnosticsAllRequestBodySize = sizeof(kDiagnosticsAllR
 //   DIAG_ALL       -> {"Request":"All"}        : GasGauge (battery) + tổng hợp.
 //   DIAG_IOREG     -> IORegistry(IODeviceTree) : dump node/property phần cứng (research).
 //   DIAG_MGESTALT  -> MobileGestalt            : dò khóa camera/Face ID + định danh.
-// KHẢO SÁT (2026-12, iPhone16,2 iOS 27.2.1): MobileGestalt trả "MobileGestaltDeprecated" -> Apple
-// đã khai tử query này; SN linh kiện camera/Face ID KHÔNG lấy được qua service chuẩn của bên thứ 3.
-// Mặc định dùng DIAG_ALL (GasGauge = độ chai pin), hữu ích cho máy sửa chữa và đã có getter.
-// Đổi sang DIAG_IOREG nếu muốn quét device-tree, DIAG_MGESTALT chỉ để tái kiểm chứng deprecate.
-enum DiagReq { DIAG_ALL = 0, DIAG_IOREG = 1, DIAG_MGESTALT = 2 };
-static constexpr int kDiagRequest = DIAG_ALL;
+//   DIAG_BATTERY   -> IORegistry EntryClass=AppleSmartBattery : node pin đầy đủ (mAh thô, cycle,
+//                     ngày sản xuất, serial). GasGauge "All" trên iOS mới ghim FullChargeCapacity=100
+//                     (vô dụng); node này mới có dung lượng mAh thật để tính % tối đa (giống iMazing).
+// KHẢO SÁT (2026-12, iPhone16,2 iOS 27.2.1): MobileGestalt trả "MobileGestaltDeprecated"; GasGauge
+// rút gọn còn CycleCount + FullChargeCapacity=100 (không phải sức khỏe thật, máy thật 79% vẫn =100).
+// SN linh kiện camera/Face ID KHÔNG lấy được qua service chuẩn của bên thứ 3.
+enum DiagReq { DIAG_ALL = 0, DIAG_IOREG = 1, DIAG_MGESTALT = 2, DIAG_BATTERY = 3 };
+static constexpr int kDiagRequest = DIAG_BATTERY;
 
 // ---- MobileGestalt: danh sách khóa ứng viên (tên khóa MG có thật) ----
 // Nhóm định danh (để CHỨNG MINH pipeline chạy nếu device trả giá trị) + nhóm camera/Face ID
@@ -588,6 +590,23 @@ static constexpr char kDiagnosticsMobileGestaltRequestXml[] =
     "</plist>";
 static constexpr size_t kDiagnosticsMobileGestaltRequestBodySize =
     sizeof(kDiagnosticsMobileGestaltRequestXml) - 1;
+
+// IORegistry theo EntryClass=AppleSmartBattery (libimobiledevice diagnostics_relay_query_ioregistry_entry
+// với entry_class). Trả về node pin đầy đủ: DesignCapacity, NominalChargeCapacity, AppleRawMaxCapacity,
+// CycleCount, ManufactureDate, Serial... -> tính % tối đa thật + ngày sản xuất.
+static constexpr char kDiagnosticsBatteryRequestXml[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n"
+    "<dict>\n"
+    "<key>Request</key>\n"
+    "<string>IORegistry</string>\n"
+    "<key>EntryClass</key>\n"
+    "<string>AppleSmartBattery</string>\n"
+    "</dict>\n"
+    "</plist>";
+static constexpr size_t kDiagnosticsBatteryRequestBodySize =
+    sizeof(kDiagnosticsBatteryRequestXml) - 1;
 
 // Case-insensitive keywords that select a log entry for printing (process, subsystem,
 // category or message). Search terms only; they are not assumed Apple names.
@@ -4029,7 +4048,7 @@ static bool plistValueAfterKey(const char *xml, const char *key, char *out, size
     if (strncmp(p, "<false/>", 8) == 0) { snprintf(out, cap, "false"); return true; }
     struct { const char *open; const char *close; } tags[] = {
         {"<string>", "</string>"}, {"<integer>", "</integer>"},
-        {"<real>", "</real>"}, {"<data>", "</data>"},
+        {"<real>", "</real>"}, {"<data>", "</data>"}, {"<date>", "</date>"},
     };
     for (auto &t : tags) {
         size_t olen = strlen(t.open);
@@ -4083,14 +4102,25 @@ void HCCUSBTransport::finishDiagFrameHead()
     memcpy(buf, _diag_head, m);
     buf[m] = '\0';
     const char *gg = strstr(buf, "GasGauge");
-    if (gg != nullptr) {
-        // Dump nguyên cụm GasGauge (~600 ký tự) để thấy TÊN KHÓA THẬT iOS dùng cho dung lượng.
-        printf("[HCC DIAG] GasGauge dump: %.600s\n", gg);
+    const bool battery_mode = (kDiagRequest == DIAG_BATTERY);
+    if (gg != nullptr || battery_mode) {
+        if (battery_mode) {
+            // Dump TOÀN BỘ node AppleSmartBattery theo từng đoạn để thấy mọi khóa (mAh, ngày SX, serial).
+            printf("[HCC DIAG] AppleSmartBattery node len=%u\n", static_cast<unsigned>(m));
+            for (size_t off = 0; off < m; off += 480) {
+                printf("[HCC BATT] %.480s\n", buf + off);
+            }
+        } else {
+            // Dump nguyên cụm GasGauge (~600 ký tự) để thấy TÊN KHÓA THẬT iOS dùng cho dung lượng.
+            printf("[HCC DIAG] GasGauge dump: %.600s\n", gg);
+        }
         _batt_cycle = plistIntAfterKey(buf, "CycleCount");
-        // iOS mới doi ten khoa dung luong -> thu nhieu bien the, lay cai dau tien >0.
+        // Dung lượng thiết kế + dung lượng sạc đầy thật (mAh). Ưu tiên NominalChargeCapacity (khớp
+        // "dung lượng tối đa" của Cài đặt), rồi AppleRawMaxCapacity. FullChargeCapacity/MaxCapacity
+        // trên iOS mới thường là % bị ghim nên để cuối.
         static const char *kDesignKeys[] = {"DesignCapacity"};
         static const char *kFccKeys[] = {
-            "AppleRawMaxCapacity", "FullChargeCapacity", "NominalChargeCapacity", "MaxCapacity",
+            "NominalChargeCapacity", "AppleRawMaxCapacity", "FullChargeCapacity", "MaxCapacity",
         };
         _batt_design = -1;
         for (const char *k : kDesignKeys) {
@@ -4106,6 +4136,22 @@ void HCCUSBTransport::finishDiagFrameHead()
         printf("[HCC DIAG] battery: cycle=%d design=%d fcc=%d\n",
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
                static_cast<int>(_batt_fcc));
+        // Serial pin + ngày sản xuất (best-effort; tên khóa thật sẽ xác nhận qua dump trên).
+        char tmp[96];
+        static const char *kSerialKeys[] = {"BatterySerialNumber", "Serial", "SerialNumber"};
+        for (const char *k : kSerialKeys) {
+            if (plistValueAfterKey(buf, k, tmp, sizeof(tmp))) {
+                printf("[HCC BATT] serial(%s)=%s\n", k, tmp);
+                break;
+            }
+        }
+        static const char *kDateKeys[] = {"ManufactureDate", "BatteryInstallDate", "Date"};
+        for (const char *k : kDateKeys) {
+            if (plistValueAfterKey(buf, k, tmp, sizeof(tmp))) {
+                printf("[HCC BATT] date(%s)=%s\n", k, tmp);
+                break;
+            }
+        }
     }
     // Response MobileGestalt chứa "MobileGestalt" + các khóa đã hỏi -> dò giá trị camera/Face ID.
     if (kDiagRequest == DIAG_MGESTALT && strstr(buf, "MobileGestalt") != nullptr) {
@@ -4267,6 +4313,9 @@ bool HCCUSBTransport::sendOsTraceStart()
         } else if (kDiagRequest == DIAG_IOREG) {
             req_xml = kDiagnosticsIORegistryRequestXml;
             req_body = kDiagnosticsIORegistryRequestBodySize;
+        } else if (kDiagRequest == DIAG_BATTERY) {
+            req_xml = kDiagnosticsBatteryRequestXml;
+            req_body = kDiagnosticsBatteryRequestBodySize;
         } else {
             req_xml = kDiagnosticsAllRequestXml;
             req_body = kDiagnosticsAllRequestBodySize;
@@ -4299,6 +4348,7 @@ bool HCCUSBTransport::sendOsTraceStart()
     if (_diag_capture) {
         const char *diag_mode = (kDiagRequest == DIAG_MGESTALT) ? "MobileGestalt"
                                 : (kDiagRequest == DIAG_IOREG)  ? "IORegistry(IODeviceTree)"
+                                : (kDiagRequest == DIAG_BATTERY) ? "IORegistry(AppleSmartBattery)"
                                                                 : "All";
         printf("[HCC DIAG] diagnostics_relay request sent: %s tls=%u len=%u\n",
                diag_mode, static_cast<unsigned>(over_tls), static_cast<unsigned>(req_len));
