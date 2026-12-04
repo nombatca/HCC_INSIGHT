@@ -524,8 +524,24 @@ static constexpr char kDiagnosticsAllRequestXml[] =
     "</plist>";
 static constexpr size_t kDiagnosticsAllRequestBodySize = sizeof(kDiagnosticsAllRequestXml) - 1;
 
-// Chọn request diagnostics: false -> {"Request":"All"} (battery), true -> IORegistry (research nodes).
-static constexpr bool kDiagRequestIORegistry = true;
+// Chọn request diagnostics_relay (1 request / phiên, chiếm slot os_trace):
+//   DIAG_ALL       -> {"Request":"All"}        : GasGauge (battery) + tổng hợp.
+//   DIAG_IOREG     -> IORegistry(IODeviceTree) : dump node/property phần cứng (research).
+//   DIAG_MGESTALT  -> MobileGestalt            : dò danh sách khóa camera/Face ID + vài định danh.
+// Face ID / dot projector / IR cam KHÔNG có "serial" công khai qua service chuẩn; chế độ này để
+// CẮM MÁY THẬT xem khóa nào device thực sự trả giá trị (vs "Invalid") — là bước khảo sát trung thực.
+enum DiagReq { DIAG_ALL = 0, DIAG_IOREG = 1, DIAG_MGESTALT = 2 };
+static constexpr int kDiagRequest = DIAG_MGESTALT;
+
+// ---- MobileGestalt: danh sách khóa ứng viên (tên khóa MG có thật) ----
+// Nhóm định danh (để CHỨNG MINH pipeline chạy nếu device trả giá trị) + nhóm camera/Face ID
+// (PearlID = mã nội bộ của Face ID/TrueDepth). Nếu các khóa camera trả "Invalid" nghĩa là SN linh
+// kiện không lộ qua MG — đúng như cảnh báo; nếu có khóa nào ra, ta sẽ đưa lên UI ở bước sau.
+static const char *kMobileGestaltKeys[] = {
+    "UniqueDeviceID", "SerialNumber", "MLBSerialNumber", "BasebandSerialNumber",
+    "DieId", "RegionInfo", "ModelNumber", "HardwareModel",
+    "PearlIDCapability", "TouchIDCapability", "FrontFacingCameraType", "RearFacingCameraType",
+};
 
 // IORegistry theo plane phần cứng (IODeviceTree). Dump RAW để xem node/property thật (research).
 static constexpr char kDiagnosticsIORegistryRequestXml[] =
@@ -541,6 +557,35 @@ static constexpr char kDiagnosticsIORegistryRequestXml[] =
     "</plist>";
 static constexpr size_t kDiagnosticsIORegistryRequestBodySize =
     sizeof(kDiagnosticsIORegistryRequestXml) - 1;
+
+// MobileGestalt request (libimobiledevice diagnostics_relay_query_mobilegestalt): Request=MobileGestalt
+// + mảng MobileGestaltKeys. Mảng <string> phải KHỚP kMobileGestaltKeys ở trên (để parse lại response).
+static constexpr char kDiagnosticsMobileGestaltRequestXml[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n"
+    "<dict>\n"
+    "<key>Request</key>\n"
+    "<string>MobileGestalt</string>\n"
+    "<key>MobileGestaltKeys</key>\n"
+    "<array>\n"
+    "<string>UniqueDeviceID</string>\n"
+    "<string>SerialNumber</string>\n"
+    "<string>MLBSerialNumber</string>\n"
+    "<string>BasebandSerialNumber</string>\n"
+    "<string>DieId</string>\n"
+    "<string>RegionInfo</string>\n"
+    "<string>ModelNumber</string>\n"
+    "<string>HardwareModel</string>\n"
+    "<string>PearlIDCapability</string>\n"
+    "<string>TouchIDCapability</string>\n"
+    "<string>FrontFacingCameraType</string>\n"
+    "<string>RearFacingCameraType</string>\n"
+    "</array>\n"
+    "</dict>\n"
+    "</plist>";
+static constexpr size_t kDiagnosticsMobileGestaltRequestBodySize =
+    sizeof(kDiagnosticsMobileGestaltRequestXml) - 1;
 
 // Case-insensitive keywords that select a log entry for printing (process, subsystem,
 // category or message). Search terms only; they are not assumed Apple names.
@@ -3966,6 +4011,63 @@ static int32_t plistIntAfterKey(const char *xml, const char *key)
     return static_cast<int32_t>(atoi(i + 9));
 }
 
+// Trích giá trị plist ngay sau <key>KEY</key>: hỗ trợ <string>, <integer>, <true/>, <false/>, <data>.
+// Trả về true nếu có giá trị "dùng được" (khác rỗng / khác Invalid). out luôn null-terminated.
+static bool plistValueAfterKey(const char *xml, const char *key, char *out, size_t cap)
+{
+    out[0] = '\0';
+    char k[96];
+    snprintf(k, sizeof(k), "<key>%s</key>", key);
+    const char *p = strstr(xml, k);
+    if (p == nullptr) return false;
+    p += strlen(k);
+    // Bỏ khoảng trắng / xuống dòng tới thẻ giá trị đầu tiên.
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') ++p;
+    if (strncmp(p, "<true/>", 7) == 0) { snprintf(out, cap, "true"); return true; }
+    if (strncmp(p, "<false/>", 8) == 0) { snprintf(out, cap, "false"); return true; }
+    struct { const char *open; const char *close; } tags[] = {
+        {"<string>", "</string>"}, {"<integer>", "</integer>"},
+        {"<real>", "</real>"}, {"<data>", "</data>"},
+    };
+    for (auto &t : tags) {
+        size_t olen = strlen(t.open);
+        if (strncmp(p, t.open, olen) != 0) continue;
+        const char *v = p + olen;
+        const char *e = strstr(v, t.close);
+        if (e == nullptr) return false;
+        size_t n = static_cast<size_t>(e - v);
+        if (n >= cap) n = cap - 1;
+        memcpy(out, v, n);
+        out[n] = '\0';
+        // Nhiều khóa không hợp lệ trả rỗng; coi là "không dùng được".
+        return out[0] != '\0';
+    }
+    return false;  // khóa Invalid -> không có thẻ giá trị theo sau
+}
+
+// Parse response MobileGestalt: với mỗi khóa ứng viên, trích giá trị và gom vào _mg_report + serial.
+void HCCUSBTransport::parseMobileGestalt(const char *xml)
+{
+    _mg_keys_found = 0;
+    _mg_report[0] = '\0';
+    size_t used = 0;
+    printf("[HCC MG] ==== MobileGestalt: khoa device tra ve ====\n");
+    for (const char *key : kMobileGestaltKeys) {
+        char val[160];
+        if (!plistValueAfterKey(xml, key, val, sizeof(val))) {
+            printf("[HCC MG]   %-22s : (Invalid/khong lo)\n", key);
+            continue;
+        }
+        ++_mg_keys_found;
+        printf("[HCC MG]   %-22s = %s\n", key, val);
+        int w = snprintf(_mg_report + used, sizeof(_mg_report) - used, "%s=%s\n", key, val);
+        if (w > 0 && static_cast<size_t>(w) < sizeof(_mg_report) - used) used += w;
+    }
+    printf("[HCC MG] ==== tong %u/%u khoa co gia tri ====\n",
+           static_cast<unsigned>(_mg_keys_found),
+           static_cast<unsigned>(sizeof(kMobileGestaltKeys) / sizeof(kMobileGestaltKeys[0])));
+}
+
 // V2: nhận RAW diagnostics_relay. Frame = [len:4 big-endian][plist]. DUMP + parse GasGauge (battery).
 void HCCUSBTransport::finishDiagFrameHead()
 {
@@ -3986,6 +4088,10 @@ void HCCUSBTransport::finishDiagFrameHead()
         printf("[HCC DIAG] battery: cycle=%d design=%d fcc=%d\n",
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
                static_cast<int>(_batt_fcc));
+    }
+    // Response MobileGestalt chứa "MobileGestalt" + các khóa đã hỏi -> dò giá trị camera/Face ID.
+    if (kDiagRequest == DIAG_MGESTALT && strstr(buf, "MobileGestalt") != nullptr) {
+        parseMobileGestalt(buf);
     }
 }
 
@@ -4095,6 +4201,8 @@ void HCCUSBTransport::releaseOsTrace()
     _batt_cycle = -1;
     _batt_design = -1;
     _batt_fcc = -1;
+    _mg_keys_found = 0;
+    _mg_report[0] = '\0';
     releaseServiceTls();
     if (_ostrace_rx != nullptr) heap_caps_free(_ostrace_rx);
     _ostrace_rx = nullptr;
@@ -4135,9 +4243,16 @@ bool HCCUSBTransport::sendOsTraceStart()
     const char *req_xml;
     size_t req_body;
     if (kDiagnosticsRelayCapture) {
-        req_xml = kDiagRequestIORegistry ? kDiagnosticsIORegistryRequestXml : kDiagnosticsAllRequestXml;
-        req_body = kDiagRequestIORegistry ? kDiagnosticsIORegistryRequestBodySize
-                                          : kDiagnosticsAllRequestBodySize;
+        if (kDiagRequest == DIAG_MGESTALT) {
+            req_xml = kDiagnosticsMobileGestaltRequestXml;
+            req_body = kDiagnosticsMobileGestaltRequestBodySize;
+        } else if (kDiagRequest == DIAG_IOREG) {
+            req_xml = kDiagnosticsIORegistryRequestXml;
+            req_body = kDiagnosticsIORegistryRequestBodySize;
+        } else {
+            req_xml = kDiagnosticsAllRequestXml;
+            req_body = kDiagnosticsAllRequestBodySize;
+        }
     } else {
         req_xml = kOsTraceStartActivityXml;
         req_body = kOsTraceStartActivityBodySize;
@@ -4164,9 +4279,11 @@ bool HCCUSBTransport::sendOsTraceStart()
     _ostrace_active = true;
     _diag_capture = kDiagnosticsRelayCapture;
     if (_diag_capture) {
+        const char *diag_mode = (kDiagRequest == DIAG_MGESTALT) ? "MobileGestalt"
+                                : (kDiagRequest == DIAG_IOREG)  ? "IORegistry(IODeviceTree)"
+                                                                : "All";
         printf("[HCC DIAG] diagnostics_relay request sent: %s tls=%u len=%u\n",
-               kDiagRequestIORegistry ? "IORegistry(IODeviceTree)" : "All",
-               static_cast<unsigned>(over_tls), static_cast<unsigned>(req_len));
+               diag_mode, static_cast<unsigned>(over_tls), static_cast<unsigned>(req_len));
     }
     _ostrace_rx_length = 0;
     _ostrace_stats_tick = xTaskGetTickCount();

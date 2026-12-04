@@ -94,6 +94,12 @@ public:
     int32_t batteryCycleCount() const { return _batt_cycle; }
     int32_t batteryDesignCapacity() const { return _batt_design; }
     int32_t batteryFullChargeCapacity() const { return _batt_fcc; }
+
+    // ---- MobileGestalt (diagnostics_relay Request=MobileGestalt) ----
+    // Báo cáo các khóa camera/Face ID/định danh mà device THỰC SỰ trả giá trị (mỗi dòng "KEY=VALUE").
+    bool mobileGestaltAvailable() const { return _mg_keys_found > 0; }
+    uint32_t mobileGestaltKeyCount() const { return _mg_keys_found; }
+    const char *mobileGestaltReport() const { return _mg_report; }
     // True once the encrypted lockdown session is up (device is trusted and ready).
     bool sessionEstablished() const { return _tls_state == TlsState::TlsEstablished; }
     // True once every session-protected info query above has completed (pass or error).
@@ -231,6 +237,7 @@ private:
     bool appendOsTraceRx(const uint8_t *data, size_t length);
     bool appendDiagRx(const uint8_t *data, size_t length);  // V2: dump RAW diagnostics_relay
     void finishDiagFrameHead();
+    void parseMobileGestalt(const char *xml);  // dò khóa camera/Face ID trong response MG
     void handleOsTraceRecord(const uint8_t *record, size_t length);
     void releaseOsTrace();
     // TLS on TCP #2, for services whose StartService reply has EnableServiceSSL=true.
@@ -424,6 +431,9 @@ private:
     int32_t _batt_cycle = -1;
     int32_t _batt_design = -1;
     int32_t _batt_fcc = -1;
+
+    uint32_t _mg_keys_found = 0;        // số khóa MobileGestalt trả giá trị hợp lệ
+    char _mg_report[512] = {0};         // "KEY=VALUE\n" của các khóa đọc được (cho serial/UI)
     struct ServiceTlsContext;
     ServiceTlsContext *_service_tls = nullptr;
     bool _service_tls_prepare_requested = false;
