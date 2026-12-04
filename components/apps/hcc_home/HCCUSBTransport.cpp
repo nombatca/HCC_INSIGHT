@@ -527,11 +527,13 @@ static constexpr size_t kDiagnosticsAllRequestBodySize = sizeof(kDiagnosticsAllR
 // Chọn request diagnostics_relay (1 request / phiên, chiếm slot os_trace):
 //   DIAG_ALL       -> {"Request":"All"}        : GasGauge (battery) + tổng hợp.
 //   DIAG_IOREG     -> IORegistry(IODeviceTree) : dump node/property phần cứng (research).
-//   DIAG_MGESTALT  -> MobileGestalt            : dò danh sách khóa camera/Face ID + vài định danh.
-// Face ID / dot projector / IR cam KHÔNG có "serial" công khai qua service chuẩn; chế độ này để
-// CẮM MÁY THẬT xem khóa nào device thực sự trả giá trị (vs "Invalid") — là bước khảo sát trung thực.
+//   DIAG_MGESTALT  -> MobileGestalt            : dò khóa camera/Face ID + định danh.
+// KHẢO SÁT (2026-12, iPhone16,2 iOS 27.2.1): MobileGestalt trả "MobileGestaltDeprecated" -> Apple
+// đã khai tử query này; SN linh kiện camera/Face ID KHÔNG lấy được qua service chuẩn của bên thứ 3.
+// Mặc định dùng DIAG_ALL (GasGauge = độ chai pin), hữu ích cho máy sửa chữa và đã có getter.
+// Đổi sang DIAG_IOREG nếu muốn quét device-tree, DIAG_MGESTALT chỉ để tái kiểm chứng deprecate.
 enum DiagReq { DIAG_ALL = 0, DIAG_IOREG = 1, DIAG_MGESTALT = 2 };
-static constexpr int kDiagRequest = DIAG_MGESTALT;
+static constexpr int kDiagRequest = DIAG_ALL;
 
 // ---- MobileGestalt: danh sách khóa ứng viên (tên khóa MG có thật) ----
 // Nhóm định danh (để CHỨNG MINH pipeline chạy nếu device trả giá trị) + nhóm camera/Face ID
