@@ -161,6 +161,91 @@ static const char *appleModelName(const char *product_type)
     return nullptr;
 }
 
+// Thong so camera theo ten thuong mai (du lieu tham khao de sua chua - doi
+// camera dung linh kien). iOS khong xuat thong so camera qua USB, nen tra theo
+// model. Model moi la uoc luong, co the sua lai bang. "rear" = camera sau,
+// "front" = camera truoc.
+static const struct {
+    const char *name;
+    const char *rear;
+    const char *front;
+} kAppleCameraSpecs[] = {
+    // iPhone
+    {"iPhone 6s", "12MP", "5MP"},
+    {"iPhone 6s Plus", "12MP (OIS)", "5MP"},
+    {"iPhone SE", "12MP", "1.2MP"},
+    {"iPhone 7", "12MP f/1.8", "7MP"},
+    {"iPhone 7 Plus", "12MP rong + 12MP tele 2x", "7MP"},
+    {"iPhone 8", "12MP f/1.8", "7MP"},
+    {"iPhone 8 Plus", "12MP rong + 12MP tele 2x", "7MP"},
+    {"iPhone X", "12MP rong + 12MP tele 2x", "7MP TrueDepth"},
+    {"iPhone XS", "12MP rong + 12MP tele 2x", "7MP TrueDepth"},
+    {"iPhone XS Max", "12MP rong + 12MP tele 2x", "7MP TrueDepth"},
+    {"iPhone XR", "12MP f/1.8", "7MP TrueDepth"},
+    {"iPhone 11", "12MP rong + 12MP sieu rong", "12MP TrueDepth"},
+    {"iPhone 11 Pro", "12MP x3 (rong+sieu rong+tele 2x)", "12MP TrueDepth"},
+    {"iPhone 11 Pro Max", "12MP x3 (rong+sieu rong+tele 2x)", "12MP TrueDepth"},
+    {"iPhone SE (2nd gen)", "12MP f/1.8", "7MP"},
+    {"iPhone 12 mini", "12MP rong + 12MP sieu rong", "12MP TrueDepth"},
+    {"iPhone 12", "12MP rong + 12MP sieu rong", "12MP TrueDepth"},
+    {"iPhone 12 Pro", "12MP x3 (rong+SR+tele 2x) + LiDAR", "12MP TrueDepth"},
+    {"iPhone 12 Pro Max", "12MP x3 (rong+SR+tele 2.5x) + LiDAR", "12MP TrueDepth"},
+    {"iPhone 13 mini", "12MP rong + 12MP sieu rong", "12MP TrueDepth"},
+    {"iPhone 13", "12MP rong + 12MP sieu rong", "12MP TrueDepth"},
+    {"iPhone 13 Pro", "12MP x3 (rong+SR+tele 3x) + LiDAR", "12MP TrueDepth"},
+    {"iPhone 13 Pro Max", "12MP x3 (rong+SR+tele 3x) + LiDAR", "12MP TrueDepth"},
+    {"iPhone SE (3rd gen)", "12MP f/1.8", "7MP"},
+    {"iPhone 14", "12MP rong + 12MP sieu rong", "12MP TrueDepth AF"},
+    {"iPhone 14 Plus", "12MP rong + 12MP sieu rong", "12MP TrueDepth AF"},
+    {"iPhone 14 Pro", "48MP chinh + 12MP SR + 12MP tele 3x + LiDAR", "12MP TrueDepth AF"},
+    {"iPhone 14 Pro Max", "48MP chinh + 12MP SR + 12MP tele 3x + LiDAR", "12MP TrueDepth AF"},
+    {"iPhone 15", "48MP chinh + 12MP sieu rong", "12MP TrueDepth AF"},
+    {"iPhone 15 Plus", "48MP chinh + 12MP sieu rong", "12MP TrueDepth AF"},
+    {"iPhone 15 Pro", "48MP chinh + 12MP SR + 12MP tele 3x + LiDAR", "12MP TrueDepth AF"},
+    {"iPhone 15 Pro Max", "48MP chinh + 12MP SR + 12MP tele 5x + LiDAR", "12MP TrueDepth AF"},
+    {"iPhone 16", "48MP Fusion + 12MP sieu rong", "12MP TrueDepth AF"},
+    {"iPhone 16 Plus", "48MP Fusion + 12MP sieu rong", "12MP TrueDepth AF"},
+    {"iPhone 16 Pro", "48MP + 48MP SR + 12MP tele 5x + LiDAR", "12MP TrueDepth AF"},
+    {"iPhone 16 Pro Max", "48MP + 48MP SR + 12MP tele 5x + LiDAR", "12MP TrueDepth AF"},
+    {"iPhone 16e", "48MP Fusion", "12MP TrueDepth"},
+    {"iPhone 17", "48MP Fusion + 48MP sieu rong", "18MP Center Stage"},
+    {"iPhone Air", "48MP Fusion", "18MP Center Stage"},
+    {"iPhone 17 Pro", "48MP x3 (chinh+SR+tele) + LiDAR", "18MP Center Stage"},
+    {"iPhone 17 Pro Max", "48MP x3 (chinh+SR+tele) + LiDAR", "18MP Center Stage"},
+    {"iPhone 17e", "48MP Fusion", "12MP"},
+    // iPad (phan lon 12MP; Pro co sieu rong + LiDAR)
+    {"iPad Pro 11\" (M1)", "12MP rong + 10MP SR + LiDAR", "12MP Center Stage"},
+    {"iPad Pro 12.9\" (M1)", "12MP rong + 10MP SR + LiDAR", "12MP Center Stage"},
+    {"iPad Pro 11\" (M2)", "12MP rong + 10MP SR + LiDAR", "12MP Center Stage"},
+    {"iPad Pro 12.9\" (M2)", "12MP rong + 10MP SR + LiDAR", "12MP Center Stage"},
+    {"iPad Pro 11\" (M4)", "12MP + LiDAR", "12MP Center Stage"},
+    {"iPad Pro 13\" (M4)", "12MP + LiDAR", "12MP Center Stage"},
+    {"iPad Air 11\" (M2)", "12MP", "12MP Center Stage"},
+    {"iPad Air 13\" (M2)", "12MP", "12MP Center Stage"},
+    {"iPad Air 11\" (M3)", "12MP", "12MP Center Stage"},
+    {"iPad Air 13\" (M3)", "12MP", "12MP Center Stage"},
+    {"iPad (10th gen)", "12MP", "12MP Center Stage"},
+    {"iPad (A16)", "12MP", "12MP Center Stage"},
+    {"iPad mini (6th gen)", "12MP", "12MP Center Stage"},
+    {"iPad mini (A17 Pro)", "12MP", "12MP Center Stage"},
+};
+
+// Tra camera sau / truoc theo product_type (qua ten thuong mai). nullptr neu khong co.
+static void appleCameraSpec(const char *product_type, const char **rear, const char **front)
+{
+    *rear = nullptr;
+    *front = nullptr;
+    const char *name = appleModelName(product_type);
+    if (name == nullptr) return;
+    for (const auto &e : kAppleCameraSpecs) {
+        if (strcmp(e.name, name) == 0) {
+            *rear = e.rear;
+            *front = e.front;
+            return;
+        }
+    }
+}
+
 enum class AppleUdidDecodeResult {
     Ok,
     ActualLength,
@@ -1229,6 +1314,10 @@ void HCCHome::usbClientTask(void *arg)
             } else {
                 snprintf(model, sizeof(model), "%s", product_type);
             }
+            // Camera theo model (tham khao sua chua): "-" neu chua co du lieu.
+            const char *cam_rear = nullptr;
+            const char *cam_front = nullptr;
+            appleCameraSpec(product_type, &cam_rear, &cam_front);
             const struct {
                 const char *label;
                 const char *value;
@@ -1239,6 +1328,8 @@ void HCCHome::usbClientTask(void *arg)
                 {"Wi-Fi", app->_usb_transport.wifiAddress()},
                 {"Bluetooth", app->_usb_transport.bluetoothAddress()},
                 {"Baseband", app->_usb_transport.basebandVersion()},
+                {"Camera sau", cam_rear != nullptr ? cam_rear : ""},
+                {"Camera trước", cam_front != nullptr ? cam_front : ""},
             };
             size_t len = 0;
             app->_usb_info[0] = '\0';
