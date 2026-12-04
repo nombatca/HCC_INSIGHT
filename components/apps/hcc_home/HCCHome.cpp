@@ -246,6 +246,34 @@ static void appleCameraSpec(const char *product_type, const char **rear, const c
     }
 }
 
+// Sinh trac (Face ID / Touch ID) theo model - de xac dinh dung linh kien khi sua.
+// iPhone X tro len (tru SE) dung Face ID; 6s..8 Plus + SE dung Touch ID nut Home.
+// iPad Pro dung Face ID; iPad Air (nut nguon) / iPad 10 / mini moi dung Touch ID nut nguon.
+static const char *appleBiometric(const char *product_type)
+{
+    const char *n = appleModelName(product_type);
+    if (n == nullptr) return nullptr;
+    static const char *const kTouchIdHome[] = {
+        "iPhone 6s", "iPhone 6s Plus", "iPhone SE", "iPhone 7", "iPhone 7 Plus",
+        "iPhone 8", "iPhone 8 Plus", "iPhone SE (2nd gen)", "iPhone SE (3rd gen)",
+    };
+    for (const char *t : kTouchIdHome) {
+        if (strcmp(n, t) == 0) return "Touch ID (nút Home)";
+    }
+    static const char *const kTouchIdButton[] = {
+        "iPad Air 11\" (M2)", "iPad Air 13\" (M2)", "iPad Air 11\" (M3)", "iPad Air 13\" (M3)",
+        "iPad Air (4th gen)", "iPad Air (5th gen)", "iPad (10th gen)", "iPad (A16)",
+        "iPad mini (6th gen)", "iPad mini (A17 Pro)",
+    };
+    for (const char *t : kTouchIdButton) {
+        if (strcmp(n, t) == 0) return "Touch ID (nút nguồn)";
+    }
+    if (strncmp(n, "iPad Pro", 8) == 0) return "Face ID (TrueDepth)";
+    if (strncmp(n, "iPhone", 6) == 0) return "Face ID (TrueDepth)";  // con lai: X tro len
+    if (strncmp(n, "iPad", 4) == 0 || strncmp(n, "iPod", 4) == 0) return "Touch ID";
+    return nullptr;
+}
+
 enum class AppleUdidDecodeResult {
     Ok,
     ActualLength,
@@ -1318,6 +1346,7 @@ void HCCHome::usbClientTask(void *arg)
             const char *cam_rear = nullptr;
             const char *cam_front = nullptr;
             appleCameraSpec(product_type, &cam_rear, &cam_front);
+            const char *bio = appleBiometric(product_type);
             const struct {
                 const char *label;
                 const char *value;
@@ -1330,6 +1359,7 @@ void HCCHome::usbClientTask(void *arg)
                 {"Baseband", app->_usb_transport.basebandVersion()},
                 {"Camera sau", cam_rear != nullptr ? cam_rear : ""},
                 {"Camera trước", cam_front != nullptr ? cam_front : ""},
+                {"Face ID/Touch ID", bio != nullptr ? bio : ""},
             };
             size_t len = 0;
             app->_usb_info[0] = '\0';
