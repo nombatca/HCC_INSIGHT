@@ -4066,6 +4066,45 @@ static bool plistValueAfterKey(const char *xml, const char *key, char *out, size
     return false;  // khóa Invalid -> không có thẻ giá trị theo sau
 }
 
+// Trích serial pin: node AppleSmartBattery có <key>MfgData</key><data>base64</data> chứa chuỗi ASCII
+// (vd "F8Y003541M1K6871..."). Giải base64, lấy ký tự in được, cắt rác đuôi.
+static void extractBatterySerial(const char *buf, char *out, size_t cap)
+{
+    out[0] = '\0';
+    const char *p = strstr(buf, "<key>MfgData</key>");
+    if (p == nullptr) return;
+    p = strstr(p, "<data>");
+    if (p == nullptr) return;
+    p += 6;
+    const char *e = strstr(p, "</data>");
+    if (e == nullptr) return;
+    char b64[128];
+    size_t n = 0;
+    for (const char *q = p; q < e && n < sizeof(b64) - 1; ++q) {
+        const char c = *q;
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+            c == '+' || c == '/' || c == '=') {
+            b64[n++] = c;
+        }
+    }
+    b64[n] = '\0';
+    unsigned char raw[96];
+    size_t olen = 0;
+    if (mbedtls_base64_decode(raw, sizeof(raw), &olen,
+                              reinterpret_cast<const unsigned char *>(b64), n) != 0) {
+        return;
+    }
+    // Chỉ giữ chữ/số (bỏ byte nhị phân/dấu lẫn trong blob) -> chuỗi serial sạch để đối chiếu.
+    size_t m = 0;
+    for (size_t i = 0; i < olen && m < cap - 1; ++i) {
+        const unsigned char c = raw[i];
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+            out[m++] = static_cast<char>(c);
+        }
+    }
+    out[m] = '\0';
+}
+
 // Parse response MobileGestalt: với mỗi khóa ứng viên, trích giá trị và gom vào _mg_report + serial.
 void HCCUSBTransport::parseMobileGestalt(const char *xml)
 {
@@ -4136,21 +4175,11 @@ void HCCUSBTransport::finishDiagFrameHead()
         printf("[HCC DIAG] battery: cycle=%d design=%d fcc=%d\n",
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
                static_cast<int>(_batt_fcc));
-        // Serial pin + ngày sản xuất (best-effort; tên khóa thật sẽ xác nhận qua dump trên).
-        char tmp[96];
-        static const char *kSerialKeys[] = {"BatterySerialNumber", "Serial", "SerialNumber"};
-        for (const char *k : kSerialKeys) {
-            if (plistValueAfterKey(buf, k, tmp, sizeof(tmp))) {
-                printf("[HCC BATT] serial(%s)=%s\n", k, tmp);
-                break;
-            }
-        }
-        static const char *kDateKeys[] = {"ManufactureDate", "BatteryInstallDate", "Date"};
-        for (const char *k : kDateKeys) {
-            if (plistValueAfterKey(buf, k, tmp, sizeof(tmp))) {
-                printf("[HCC BATT] date(%s)=%s\n", k, tmp);
-                break;
-            }
+        // Serial pin từ MfgData (node AppleSmartBattery). Ngày sản xuất không có dạng ngày đọc được
+        // (ManufactureDate là mã, không phải epoch) nên không hiển thị.
+        if (battery_mode) {
+            extractBatterySerial(buf, _batt_serial, sizeof(_batt_serial));
+            if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(MfgData)=%s\n", _batt_serial);
         }
     }
     // Response MobileGestalt chứa "MobileGestalt" + các khóa đã hỏi -> dò giá trị camera/Face ID.
@@ -4265,6 +4294,7 @@ void HCCUSBTransport::releaseOsTrace()
     _batt_cycle = -1;
     _batt_design = -1;
     _batt_fcc = -1;
+    _batt_serial[0] = '\0';
     _mg_keys_found = 0;
     _mg_report[0] = '\0';
     releaseServiceTls();

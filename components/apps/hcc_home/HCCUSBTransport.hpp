@@ -94,6 +94,8 @@ public:
     int32_t batteryCycleCount() const { return _batt_cycle; }
     int32_t batteryDesignCapacity() const { return _batt_design; }
     int32_t batteryFullChargeCapacity() const { return _batt_fcc; }
+    // Serial pin (giải mã từ MfgData của node AppleSmartBattery). Rỗng nếu không đọc được.
+    const char *batterySerial() const { return _batt_serial; }
 
     // ---- MobileGestalt (diagnostics_relay Request=MobileGestalt) ----
     // Báo cáo các khóa camera/Face ID/định danh mà device THỰC SỰ trả giá trị (mỗi dòng "KEY=VALUE").
@@ -431,6 +433,7 @@ private:
     int32_t _batt_cycle = -1;
     int32_t _batt_design = -1;
     int32_t _batt_fcc = -1;
+    char _batt_serial[48] = {0};   // serial pin giải mã từ MfgData (AppleSmartBattery)
 
     uint32_t _mg_keys_found = 0;        // số khóa MobileGestalt trả giá trị hợp lệ
     char _mg_report[512] = {0};         // "KEY=VALUE\n" của các khóa đọc được (cho serial/UI)
