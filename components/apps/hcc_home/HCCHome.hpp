@@ -339,7 +339,7 @@ private:
     uint16_t _usb_vid;
     uint16_t _usb_pid;
     char _usb_status[64];
-    char _usb_info[384];
+    char _usb_info[512];
 
     volatile bool _scan_scanning;
 
