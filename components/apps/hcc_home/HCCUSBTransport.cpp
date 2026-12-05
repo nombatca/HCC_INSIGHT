@@ -4066,43 +4066,88 @@ static bool plistValueAfterKey(const char *xml, const char *key, char *out, size
     return false;  // khóa Invalid -> không có thẻ giá trị theo sau
 }
 
-// Trích serial pin: node AppleSmartBattery có <key>MfgData</key><data>base64</data> chứa chuỗi ASCII
-// (vd "F8Y003541M1K6871..."). Giải base64, lấy ký tự in được, cắt rác đuôi.
-static void extractBatterySerial(const char *buf, char *out, size_t cap)
+// Giải base64 đã gom trong _bserial_b64 (từ <data> của MfgData) -> _batt_serial (chỉ chữ/số).
+void HCCUSBTransport::decodeMfgBase64()
 {
-    out[0] = '\0';
-    const char *p = strstr(buf, "<key>MfgData</key>");
-    if (p == nullptr) return;
-    p = strstr(p, "<data>");
-    if (p == nullptr) return;
-    p += 6;
-    const char *e = strstr(p, "</data>");
-    if (e == nullptr) return;
-    char b64[128];
-    size_t n = 0;
-    for (const char *q = p; q < e && n < sizeof(b64) - 1; ++q) {
-        const char c = *q;
-        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-            c == '+' || c == '/' || c == '=') {
-            b64[n++] = c;
-        }
-    }
-    b64[n] = '\0';
-    unsigned char raw[96];
+    if (_batt_serial[0] != '\0' || _bserial_b64len == 0) return;
+    _bserial_b64[_bserial_b64len] = '\0';
+    unsigned char raw[128];
     size_t olen = 0;
     if (mbedtls_base64_decode(raw, sizeof(raw), &olen,
-                              reinterpret_cast<const unsigned char *>(b64), n) != 0) {
+                              reinterpret_cast<const unsigned char *>(_bserial_b64),
+                              _bserial_b64len) != 0) {
         return;
     }
-    // Chỉ giữ chữ/số (bỏ byte nhị phân/dấu lẫn trong blob) -> chuỗi serial sạch để đối chiếu.
     size_t m = 0;
-    for (size_t i = 0; i < olen && m < cap - 1; ++i) {
+    for (size_t i = 0; i < olen && m < sizeof(_batt_serial) - 1; ++i) {
         const unsigned char c = raw[i];
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-            out[m++] = static_cast<char>(c);
+            _batt_serial[m++] = static_cast<char>(c);
         }
     }
-    out[m] = '\0';
+    _batt_serial[m] = '\0';
+    if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(MfgData)=%s\n", _batt_serial);
+}
+
+// Quét serial pin theo TỪNG DÒNG của node AppleSmartBattery (toàn frame, không giới hạn 8KB đầu).
+// Node in đẹp: mỗi <key>/giá trị một dòng; base64 của MfgData trải nhiều dòng giữa <data>..</data>.
+void HCCUSBTransport::captureBatterySerialLine(const char *line)
+{
+    if (_batt_serial[0] != '\0') return;  // đã có serial -> thôi
+    while (*line == '\t' || *line == ' ') ++line;
+    if (_bserial_state == 3) {  // đang gom base64 của MfgData
+        if (strchr(line, '<') != nullptr) {  // gặp </data> (hoặc tag khác) -> kết thúc & giải mã
+            decodeMfgBase64();
+            _bserial_state = 0;
+        } else {
+            for (const char *p = line; *p != '\0'; ++p) {
+                const char c = *p;
+                const bool b64 = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                                 (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=';
+                if (b64 && _bserial_b64len < sizeof(_bserial_b64) - 1) {
+                    _bserial_b64[_bserial_b64len++] = c;
+                }
+            }
+        }
+        return;
+    }
+    if (_bserial_state == 2) {  // vừa thấy key MfgData, chờ <data>
+        if (strstr(line, "<data>") != nullptr) {
+            _bserial_state = 3;
+            _bserial_b64len = 0;
+        } else {
+            _bserial_state = 0;
+        }
+        return;
+    }
+    if (_bserial_state == 1) {  // vừa thấy key Serial, chờ <string>value</string> (serial sạch)
+        const char *s = strstr(line, "<string>");
+        if (s != nullptr) {
+            s += 8;
+            const char *e = strstr(s, "</string>");
+            if (e != nullptr) {
+                size_t m = 0;
+                for (const char *p = s; p < e && m < sizeof(_batt_serial) - 1; ++p) {
+                    const char c = *p;
+                    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+                        _batt_serial[m++] = c;
+                    }
+                }
+                _batt_serial[m] = '\0';
+                if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(key)=%s\n", _batt_serial);
+            }
+        }
+        _bserial_state = 0;
+        return;
+    }
+    // state 0: tìm khóa serial. "</key>" đảm bảo khớp đúng khóa (BatterySerialNumber != Serial).
+    if (strstr(line, "<key>BatterySerialNumber</key>") != nullptr ||
+        strstr(line, "<key>Serial</key>") != nullptr) {
+        _bserial_state = 1;
+    } else if (strstr(line, "<key>MfgData</key>") != nullptr) {
+        _bserial_state = 2;
+        _bserial_b64len = 0;
+    }
 }
 
 // Parse response MobileGestalt: với mỗi khóa ứng viên, trích giá trị và gom vào _mg_report + serial.
@@ -4175,12 +4220,8 @@ void HCCUSBTransport::finishDiagFrameHead()
         printf("[HCC DIAG] battery: cycle=%d design=%d fcc=%d\n",
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
                static_cast<int>(_batt_fcc));
-        // Serial pin từ MfgData (node AppleSmartBattery). Ngày sản xuất không có dạng ngày đọc được
-        // (ManufactureDate là mã, không phải epoch) nên không hiển thị.
-        if (battery_mode) {
-            extractBatterySerial(buf, _batt_serial, sizeof(_batt_serial));
-            if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(MfgData)=%s\n", _batt_serial);
-        }
+        // Serial pin được quét theo dòng trong appendDiagRx (captureBatterySerialLine), không phụ
+        // thuộc 8KB head. Ngày sản xuất không có dạng ngày đọc được (ManufactureDate là mã) -> bỏ.
     }
     // Response MobileGestalt chứa "MobileGestalt" + các khóa đã hỏi -> dò giá trị camera/Face ID.
     if (kDiagRequest == DIAG_MGESTALT && strstr(buf, "MobileGestalt") != nullptr) {
@@ -4262,6 +4303,7 @@ bool HCCUSBTransport::appendDiagRx(const uint8_t *data, size_t length)
                 if (_diag_line_len > 0) {
                     _diag_line[_diag_line_len] = '\0';
                     scanDiagLine(_diag_line);
+                    if (kDiagRequest == DIAG_BATTERY) captureBatterySerialLine(_diag_line);
                     _diag_line_len = 0;
                 }
             } else if (_diag_line_len < sizeof(_diag_line) - 1) {
@@ -4295,6 +4337,8 @@ void HCCUSBTransport::releaseOsTrace()
     _batt_design = -1;
     _batt_fcc = -1;
     _batt_serial[0] = '\0';
+    _bserial_state = 0;
+    _bserial_b64len = 0;
     _mg_keys_found = 0;
     _mg_report[0] = '\0';
     releaseServiceTls();

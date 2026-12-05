@@ -239,6 +239,8 @@ private:
     bool appendOsTraceRx(const uint8_t *data, size_t length);
     bool appendDiagRx(const uint8_t *data, size_t length);  // V2: dump RAW diagnostics_relay
     void finishDiagFrameHead();
+    void captureBatterySerialLine(const char *line);  // quét serial pin theo dòng (toàn frame)
+    void decodeMfgBase64();                            // giải base64 MfgData -> _batt_serial
     void parseMobileGestalt(const char *xml);  // dò khóa camera/Face ID trong response MG
     void handleOsTraceRecord(const uint8_t *record, size_t length);
     void releaseOsTrace();
@@ -433,7 +435,10 @@ private:
     int32_t _batt_cycle = -1;
     int32_t _batt_design = -1;
     int32_t _batt_fcc = -1;
-    char _batt_serial[48] = {0};   // serial pin giải mã từ MfgData (AppleSmartBattery)
+    char _batt_serial[48] = {0};   // serial pin (BatterySerialNumber/Serial/MfgData) - quét theo dòng
+    uint8_t _bserial_state = 0;     // máy trạng thái quét serial: 0 idle,1 chờ <string>,2 chờ <data>,3 gom base64
+    uint16_t _bserial_b64len = 0;
+    char _bserial_b64[200] = {0};
 
     uint32_t _mg_keys_found = 0;        // số khóa MobileGestalt trả giá trị hợp lệ
     char _mg_report[512] = {0};         // "KEY=VALUE\n" của các khóa đọc được (cho serial/UI)
