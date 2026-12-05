@@ -312,6 +312,21 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         }
     }
 
+    // Dung lượng ổ cứng (byte) -> GB thập phân (1 GB = 1e9 byte, giống Apple). "" nếu chưa có.
+    char disk[48];
+    disk[0] = '\0';
+    const long long disk_total = app->_usb_transport.diskTotalBytes();
+    const long long disk_free = app->_usb_transport.diskFreeBytes();
+    if (disk_total > 0) {
+        const long long tg = (disk_total + 500000000LL) / 1000000000LL;
+        if (disk_free >= 0) {
+            const long long fg = (disk_free + 500000000LL) / 1000000000LL;
+            snprintf(disk, sizeof(disk), "%lldGB · còn %lldGB trống", tg, fg);
+        } else {
+            snprintf(disk, sizeof(disk), "%lldGB", tg);
+        }
+    }
+
     const struct {
         const char *label;
         const char *value;
@@ -322,6 +337,7 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         {"Wi-Fi", app->_usb_transport.wifiAddress()},
         {"Bluetooth", app->_usb_transport.bluetoothAddress()},
         {"Baseband", app->_usb_transport.basebandVersion()},
+        {"Bộ nhớ", disk},
         {"Camera sau", cam_rear != nullptr ? cam_rear : ""},
         {"Camera trước", cam_front != nullptr ? cam_front : ""},
         {"Face ID/Touch ID", bio != nullptr ? bio : ""},

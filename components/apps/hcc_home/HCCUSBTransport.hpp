@@ -97,6 +97,10 @@ public:
     // Serial pin (giải mã từ MfgData của node AppleSmartBattery). Rỗng nếu không đọc được.
     const char *batterySerial() const { return _batt_serial; }
 
+    // ---- Dung lượng ổ cứng (lockdown GetValue domain com.apple.disk_usage), byte. -1 nếu chưa có.
+    long long diskTotalBytes() const { return _disk_total; }
+    long long diskFreeBytes() const { return _disk_free; }
+
     // ---- MobileGestalt (diagnostics_relay Request=MobileGestalt) ----
     // Báo cáo các khóa camera/Face ID/định danh mà device THỰC SỰ trả giá trị (mỗi dòng "KEY=VALUE").
     bool mobileGestaltAvailable() const { return _mg_keys_found > 0; }
@@ -235,6 +239,7 @@ private:
     void queueNextTlsLockdownRequest();
     void markTlsLockdownRequestSent();
     void handleSessionInfoResponse(const uint8_t *body, size_t length);
+    void handleDiskUsageResponse(const uint8_t *body, size_t length);  // parse disk_usage dict
     bool sendOsTraceStart();
     bool appendOsTraceRx(const uint8_t *data, size_t length);
     bool appendDiagRx(const uint8_t *data, size_t length);  // V2: dump RAW diagnostics_relay
@@ -493,6 +498,10 @@ private:
     std::array<std::array<char, 48>, SessionInfoCount> _session_info{};
     uint8_t _session_info_index = 0;
     bool _device_info_ready = false;
+    bool _querying_disk = false;      // đang hỏi domain disk_usage (sau vòng SessionInfo)
+    bool _disk_query_done = false;    // đã hỏi disk_usage trong phiên này
+    long long _disk_total = -1;       // TotalDiskCapacity (byte)
+    long long _disk_free = -1;        // TotalDataAvailable (byte)
     // Set by the UI to send EnterRecovery on the established session; consumed by the USB task.
     volatile bool _enter_recovery_requested = false;
     // On a reuse connect, query iOS/Wi-Fi over plaintext lockdown before StartSession so the

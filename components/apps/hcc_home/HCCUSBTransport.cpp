@@ -18,6 +18,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -668,6 +669,22 @@ static constexpr char kLockdownGetValueKeyXmlFormat[] =
     "</dict>\n"
     "</plist>";
 
+// GetValue toàn domain com.apple.disk_usage (không Key) -> dict chứa TotalDiskCapacity,
+// TotalDataAvailable... (byte, 64-bit). Giống libimobiledevice `ideviceinfo -q com.apple.disk_usage`.
+static constexpr char kLockdownGetValueDiskUsageXml[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n"
+    "<dict>\n"
+    "<key>Request</key>\n"
+    "<string>GetValue</string>\n"
+    "<key>Domain</key>\n"
+    "<string>com.apple.disk_usage</string>\n"
+    "</dict>\n"
+    "</plist>";
+static constexpr size_t kLockdownGetValueDiskUsageBodySize =
+    sizeof(kLockdownGetValueDiskUsageXml) - 1;
+
 static constexpr char kNotificationObservePairXml[] =
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
     "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
@@ -1144,6 +1161,10 @@ bool HCCUSBTransport::start(usb_device_handle_t device, uint8_t out_endpoint, ui
     for (auto &value : _session_info) value[0] = '\0';
     _session_info_index = 0;
     _device_info_ready = false;
+    _querying_disk = false;
+    _disk_query_done = false;
+    _disk_total = -1;
+    _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
     _enter_recovery_requested = false;
@@ -2568,6 +2589,14 @@ void HCCUSBTransport::queueNextTlsLockdownRequest()
             kTlsLockdownCapacity - sizeof(uint32_t),
             kLockdownGetValueKeyXmlFormat, kSessionInfoKeys[_session_info_index]);
         body_length = static_cast<size_t>(written);
+        _querying_disk = false;
+        _tls->app_state = TlsContext::AppState::InfoWrite;
+    } else if (!_disk_query_done) {
+        // Sau khi xong các khoá vô hướng, hỏi 1 lần domain disk_usage (trả dict dung lượng ổ cứng).
+        memcpy(_tls->lockdown_tx + sizeof(uint32_t), kLockdownGetValueDiskUsageXml,
+               kLockdownGetValueDiskUsageBodySize);
+        body_length = kLockdownGetValueDiskUsageBodySize;
+        _querying_disk = true;
         _tls->app_state = TlsContext::AppState::InfoWrite;
     } else {
         _device_info_ready = true;
@@ -2594,11 +2623,36 @@ void HCCUSBTransport::markTlsLockdownRequestSent()
 {
     if (_tls->app_state == TlsContext::AppState::InfoWrite) {
         _tls->app_state = TlsContext::AppState::InfoRead;
-        printf("[HCC TLS] encrypted GetValue %s sent\n", kSessionInfoKeys[_session_info_index]);
+        printf("[HCC TLS] encrypted GetValue %s sent\n",
+               _querying_disk ? "com.apple.disk_usage" : kSessionInfoKeys[_session_info_index]);
     } else {
         _tls->app_state = TlsContext::AppState::StartServiceRead;
         printf("[HCC TLS] encrypted StartService request sent\n");
     }
+}
+
+// Đọc số nguyên 64-bit ngay sau <key>KEY</key> trong chuỗi XML (null-terminated). -1 nếu không có.
+static long long diskInt64AfterKey(const char *xml, const char *key)
+{
+    char k[64];
+    snprintf(k, sizeof(k), "<key>%s</key>", key);
+    const char *p = strstr(xml, k);
+    if (p == nullptr) return -1;
+    const char *i = strstr(p, "<integer>");
+    if (i == nullptr) return -1;
+    return strtoll(i + 9, nullptr, 10);
+}
+
+// Parse dict trả về từ GetValue domain com.apple.disk_usage: lấy tổng + trống (byte).
+void HCCUSBTransport::handleDiskUsageResponse(const uint8_t *body, size_t length)
+{
+    static char buf[2048];
+    const size_t n = length < sizeof(buf) - 1 ? length : sizeof(buf) - 1;
+    memcpy(buf, body, n);
+    buf[n] = '\0';
+    _disk_total = diskInt64AfterKey(buf, "TotalDiskCapacity");
+    _disk_free = diskInt64AfterKey(buf, "TotalDataAvailable");
+    printf("[HCC INFO] disk: total=%lld free=%lld (byte)\n", _disk_total, _disk_free);
 }
 
 void HCCUSBTransport::handleSessionInfoResponse(const uint8_t *body, size_t length)
@@ -2763,7 +2817,13 @@ bool HCCUSBTransport::processTlsApplication()
         if (_tls->lockdown_rx_length < frame_length) continue;
         const uint8_t *body = _tls->lockdown_rx + sizeof(uint32_t);
         if (_tls->app_state == TlsContext::AppState::InfoRead) {
-            handleSessionInfoResponse(body, body_length);
+            if (_querying_disk) {
+                handleDiskUsageResponse(body, body_length);
+                _querying_disk = false;
+                _disk_query_done = true;
+            } else {
+                handleSessionInfoResponse(body, body_length);
+            }
             _tls->lockdown_rx_length = 0;
             queueNextTlsLockdownRequest();
             // Write the next request now so the USB task never idles with nothing submitted.
@@ -2885,6 +2945,10 @@ bool HCCUSBTransport::processTlsDeferred()
         _tls_state = TlsState::TlsEstablished;
         _tls->lockdown_rx_length = 0;
         _session_info_index = 0;
+        _querying_disk = false;
+        _disk_query_done = false;
+        _disk_total = -1;
+        _disk_free = -1;
         queueNextTlsLockdownRequest();
         logTlsMemory("HANDSHAKE-PASS");
         printf("[HCC TLS] HANDSHAKE PASS\n");
@@ -3294,6 +3358,10 @@ void HCCUSBTransport::stopForDeviceGone()
     for (auto &value : _session_info) value[0] = '\0';
     _session_info_index = 0;
     _device_info_ready = false;
+    _querying_disk = false;
+    _disk_query_done = false;
+    _disk_total = -1;
+    _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
     _enter_recovery_requested = false;
@@ -3353,6 +3421,10 @@ void HCCUSBTransport::stopForShutdown()
     for (auto &value : _session_info) value[0] = '\0';
     _session_info_index = 0;
     _device_info_ready = false;
+    _querying_disk = false;
+    _disk_query_done = false;
+    _disk_total = -1;
+    _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
     _enter_recovery_requested = false;
