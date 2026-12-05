@@ -4221,30 +4221,9 @@ void HCCUSBTransport::finishDiagFrameHead()
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
                static_cast<int>(_batt_fcc));
         // Serial pin được quét theo dòng trong appendDiagRx (captureBatterySerialLine), không phụ 8KB.
-        // Probe các trường "ngày": in giá trị thô + 2 cách giải epoch (Unix, CFAbsolute 2001) để xem
-        // trường nào ra ngày hợp lý. ManufactureDate thường là mã (không phải epoch).
-        if (battery_mode) {
-            static const char *kDateFields[] = {
-                "DateOfFirstUse", "ManufactureDate", "TotalOperatingTime", "UpdateTime",
-            };
-            for (const char *k : kDateFields) {
-                const int32_t v = plistIntAfterKey(buf, k);
-                if (v <= 0) {
-                    printf("[HCC BATT] date %s = %d (khong co/0)\n", k, static_cast<int>(v));
-                    continue;
-                }
-                const time_t ux = static_cast<time_t>(v);
-                const time_t cf = static_cast<time_t>(v) + 978307200;  // 2001-01-01 -> epoch Unix
-                struct tm tu = {};
-                struct tm tc = {};
-                gmtime_r(&ux, &tu);
-                gmtime_r(&cf, &tc);
-                printf("[HCC BATT] date %s = %d | unix=%04d-%02d-%02d | cf2001=%04d-%02d-%02d\n",
-                       k, static_cast<int>(v),
-                       tu.tm_year + 1900, tu.tm_mon + 1, tu.tm_mday,
-                       tc.tm_year + 1900, tc.tm_mon + 1, tc.tm_mday);
-            }
-        }
+        // Ngày sản xuất / ngày dùng đầu: KHẢO SÁT xác nhận không lấy được — pin định dạng gauge đầy đủ
+        // có ManufactureDate nhưng là mã (giải ra năm vô lý), DateOfFirstUse=0; pin định dạng rút gọn
+        // không có các trường này. Chỉ còn Boot/FullPathUpdated là thời điểm ghi gần nhất (vô nghĩa).
     }
     // Response MobileGestalt chứa "MobileGestalt" + các khóa đã hỏi -> dò giá trị camera/Face ID.
     if (kDiagRequest == DIAG_MGESTALT && strstr(buf, "MobileGestalt") != nullptr) {
