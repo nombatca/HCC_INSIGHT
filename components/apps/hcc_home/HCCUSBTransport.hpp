@@ -498,8 +498,8 @@ private:
     std::array<std::array<char, 48>, SessionInfoCount> _session_info{};
     uint8_t _session_info_index = 0;
     bool _device_info_ready = false;
-    bool _querying_disk = false;      // đang hỏi domain disk_usage (sau vòng SessionInfo)
-    bool _disk_query_done = false;    // đã hỏi disk_usage trong phiên này
+    bool _querying_disk = false;      // đang hỏi 1 khóa disk_usage (sau vòng SessionInfo)
+    uint8_t _disk_index = 0;          // khóa disk_usage tiếp theo cần hỏi
     long long _disk_total = -1;       // TotalDiskCapacity (byte)
     long long _disk_free = -1;        // TotalDataAvailable (byte)
     // Set by the UI to send EnterRecovery on the established session; consumed by the USB task.

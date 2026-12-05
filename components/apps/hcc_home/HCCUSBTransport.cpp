@@ -669,9 +669,17 @@ static constexpr char kLockdownGetValueKeyXmlFormat[] =
     "</dict>\n"
     "</plist>";
 
-// GetValue toàn domain com.apple.disk_usage (không Key) -> dict chứa TotalDiskCapacity,
-// TotalDataAvailable... (byte, 64-bit). Giống libimobiledevice `ideviceinfo -q com.apple.disk_usage`.
-static constexpr char kLockdownGetValueDiskUsageXml[] =
+// Dung lượng ổ cứng: hỏi TỪNG khóa riêng trong domain com.apple.disk_usage (Domain + Key).
+// KHÔNG hỏi nguyên domain (GetValue Domain không Key) vì iOS mới trả cây dữ liệu ~75KB làm tràn
+// buffer TLS/lockdown và hỏng phiên. Mỗi khóa đơn trả 1 integer nhỏ.
+static constexpr const char *kDiskUsageKeys[] = {
+    "TotalDiskCapacity",    // index 0 -> _disk_total
+    "TotalDataAvailable",   // index 1 -> _disk_free
+};
+static constexpr size_t kDiskUsageKeyCount =
+    sizeof(kDiskUsageKeys) / sizeof(kDiskUsageKeys[0]);
+
+static constexpr char kLockdownGetValueDiskKeyXmlFormat[] =
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
     "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
     "<plist version=\"1.0\">\n"
@@ -680,10 +688,10 @@ static constexpr char kLockdownGetValueDiskUsageXml[] =
     "<string>GetValue</string>\n"
     "<key>Domain</key>\n"
     "<string>com.apple.disk_usage</string>\n"
+    "<key>Key</key>\n"
+    "<string>%s</string>\n"
     "</dict>\n"
     "</plist>";
-static constexpr size_t kLockdownGetValueDiskUsageBodySize =
-    sizeof(kLockdownGetValueDiskUsageXml) - 1;
 
 static constexpr char kNotificationObservePairXml[] =
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -1162,7 +1170,7 @@ bool HCCUSBTransport::start(usb_device_handle_t device, uint8_t out_endpoint, ui
     _session_info_index = 0;
     _device_info_ready = false;
     _querying_disk = false;
-    _disk_query_done = false;
+    _disk_index = 0;
     _disk_total = -1;
     _disk_free = -1;
     releaseOsTrace();
@@ -2591,11 +2599,13 @@ void HCCUSBTransport::queueNextTlsLockdownRequest()
         body_length = static_cast<size_t>(written);
         _querying_disk = false;
         _tls->app_state = TlsContext::AppState::InfoWrite;
-    } else if (!_disk_query_done) {
-        // Sau khi xong các khoá vô hướng, hỏi 1 lần domain disk_usage (trả dict dung lượng ổ cứng).
-        memcpy(_tls->lockdown_tx + sizeof(uint32_t), kLockdownGetValueDiskUsageXml,
-               kLockdownGetValueDiskUsageBodySize);
-        body_length = kLockdownGetValueDiskUsageBodySize;
+    } else if (_disk_index < kDiskUsageKeyCount) {
+        // Hỏi từng khóa disk_usage (Domain + Key) -> mỗi response 1 integer nhỏ, không tràn buffer.
+        const int written = snprintf(
+            reinterpret_cast<char *>(_tls->lockdown_tx + sizeof(uint32_t)),
+            kTlsLockdownCapacity - sizeof(uint32_t),
+            kLockdownGetValueDiskKeyXmlFormat, kDiskUsageKeys[_disk_index]);
+        body_length = static_cast<size_t>(written);
         _querying_disk = true;
         _tls->app_state = TlsContext::AppState::InfoWrite;
     } else {
@@ -2624,7 +2634,7 @@ void HCCUSBTransport::markTlsLockdownRequestSent()
     if (_tls->app_state == TlsContext::AppState::InfoWrite) {
         _tls->app_state = TlsContext::AppState::InfoRead;
         printf("[HCC TLS] encrypted GetValue %s sent\n",
-               _querying_disk ? "com.apple.disk_usage" : kSessionInfoKeys[_session_info_index]);
+               _querying_disk ? kDiskUsageKeys[_disk_index] : kSessionInfoKeys[_session_info_index]);
     } else {
         _tls->app_state = TlsContext::AppState::StartServiceRead;
         printf("[HCC TLS] encrypted StartService request sent\n");
@@ -2643,16 +2653,23 @@ static long long diskInt64AfterKey(const char *xml, const char *key)
     return strtoll(i + 9, nullptr, 10);
 }
 
-// Parse dict trả về từ GetValue domain com.apple.disk_usage: lấy tổng + trống (byte).
+// Parse 1 response GetValue disk_usage (Domain+Key): <key>Value</key><integer>...</integer>.
+// Lưu theo _disk_index (0=tổng, 1=trống) rồi tăng index. Response Error -> để -1.
 void HCCUSBTransport::handleDiskUsageResponse(const uint8_t *body, size_t length)
 {
-    static char buf[2048];
+    static char buf[1024];
     const size_t n = length < sizeof(buf) - 1 ? length : sizeof(buf) - 1;
     memcpy(buf, body, n);
     buf[n] = '\0';
-    _disk_total = diskInt64AfterKey(buf, "TotalDiskCapacity");
-    _disk_free = diskInt64AfterKey(buf, "TotalDataAvailable");
-    printf("[HCC INFO] disk: total=%lld free=%lld (byte)\n", _disk_total, _disk_free);
+    const long long v = diskInt64AfterKey(buf, "Value");
+    const char *key = (_disk_index < kDiskUsageKeyCount) ? kDiskUsageKeys[_disk_index] : "?";
+    if (_disk_index == 0) {
+        _disk_total = v;
+    } else if (_disk_index == 1) {
+        _disk_free = v;
+    }
+    printf("[HCC INFO] disk %s = %lld (byte)\n", key, v);
+    ++_disk_index;
 }
 
 void HCCUSBTransport::handleSessionInfoResponse(const uint8_t *body, size_t length)
@@ -2820,7 +2837,6 @@ bool HCCUSBTransport::processTlsApplication()
             if (_querying_disk) {
                 handleDiskUsageResponse(body, body_length);
                 _querying_disk = false;
-                _disk_query_done = true;
             } else {
                 handleSessionInfoResponse(body, body_length);
             }
@@ -2946,7 +2962,7 @@ bool HCCUSBTransport::processTlsDeferred()
         _tls->lockdown_rx_length = 0;
         _session_info_index = 0;
         _querying_disk = false;
-        _disk_query_done = false;
+        _disk_index = 0;
         _disk_total = -1;
         _disk_free = -1;
         queueNextTlsLockdownRequest();
@@ -3359,7 +3375,7 @@ void HCCUSBTransport::stopForDeviceGone()
     _session_info_index = 0;
     _device_info_ready = false;
     _querying_disk = false;
-    _disk_query_done = false;
+    _disk_index = 0;
     _disk_total = -1;
     _disk_free = -1;
     releaseOsTrace();
@@ -3422,7 +3438,7 @@ void HCCUSBTransport::stopForShutdown()
     _session_info_index = 0;
     _device_info_ready = false;
     _querying_disk = false;
-    _disk_query_done = false;
+    _disk_index = 0;
     _disk_total = -1;
     _disk_free = -1;
     releaseOsTrace();
