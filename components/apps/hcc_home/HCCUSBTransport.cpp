@@ -673,8 +673,14 @@ static constexpr char kLockdownGetValueKeyXmlFormat[] =
 // KHÔNG hỏi nguyên domain (GetValue Domain không Key) vì iOS mới trả cây dữ liệu ~75KB làm tràn
 // buffer TLS/lockdown và hỏng phiên. Mỗi khóa đơn trả 1 integer nhỏ.
 static constexpr const char *kDiskUsageKeys[] = {
-    "TotalDiskCapacity",    // index 0 -> _disk_total
-    "TotalDataAvailable",   // index 1 -> _disk_free
+    "TotalDiskCapacity",    // index 0 -> _disk_total (tổng)
+    "TotalDataAvailable",   // index 1 -> _disk_free (tạm; gồm cả purgeable nên > Settings)
+    // Các khóa chẩn đoán: in ra để tìm khóa khớp số "Còn trống" của Cài đặt.
+    "TotalDataCapacity",
+    "AmountDataAvailable",
+    "AmountDataReserved",
+    "TotalSystemCapacity",
+    "TotalSystemAvailable",
 };
 static constexpr size_t kDiskUsageKeyCount =
     sizeof(kDiskUsageKeys) / sizeof(kDiskUsageKeys[0]);
