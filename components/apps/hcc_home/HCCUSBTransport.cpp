@@ -672,15 +672,11 @@ static constexpr char kLockdownGetValueKeyXmlFormat[] =
 // Dung lượng ổ cứng: hỏi TỪNG khóa riêng trong domain com.apple.disk_usage (Domain + Key).
 // KHÔNG hỏi nguyên domain (GetValue Domain không Key) vì iOS mới trả cây dữ liệu ~75KB làm tràn
 // buffer TLS/lockdown và hỏng phiên. Mỗi khóa đơn trả 1 integer nhỏ.
+// Khảo sát iPhone16,2 iOS 27: TotalDataAvailable (~148GB) gồm cả purgeable nên lớn sai; số khớp
+// "Còn trống" của Cài đặt là AmountDataAvailable (loại purgeable). Dùng nó làm dung lượng trống.
 static constexpr const char *kDiskUsageKeys[] = {
-    "TotalDiskCapacity",    // index 0 -> _disk_total (tổng)
-    "TotalDataAvailable",   // index 1 -> _disk_free (tạm; gồm cả purgeable nên > Settings)
-    // Các khóa chẩn đoán: in ra để tìm khóa khớp số "Còn trống" của Cài đặt.
-    "TotalDataCapacity",
-    "AmountDataAvailable",
-    "AmountDataReserved",
-    "TotalSystemCapacity",
-    "TotalSystemAvailable",
+    "TotalDiskCapacity",    // index 0 -> _disk_total (tổng, vd 256GB)
+    "AmountDataAvailable",  // index 1 -> _disk_free (trống thật, loại purgeable)
 };
 static constexpr size_t kDiskUsageKeyCount =
     sizeof(kDiskUsageKeys) / sizeof(kDiskUsageKeys[0]);
