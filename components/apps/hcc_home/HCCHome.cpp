@@ -312,16 +312,17 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         }
     }
 
-    // Dung lượng ổ cứng (byte) -> GB thập phân (1 GB = 1e9 byte, giống Apple). "" nếu chưa có.
-    char disk[48];
+    // Bộ nhớ (byte) -> GB thập phân (1 GB = 1e9, giống Apple). Hiện Tổng + Đã dùng (≈ Settings vì
+    // cùng tính purgeable là đã dùng). "Còn trống" chính xác như Settings không đọc được qua USB.
+    char disk[56];
     disk[0] = '\0';
     const long long disk_total = app->_usb_transport.diskTotalBytes();
-    const long long disk_free = app->_usb_transport.diskFreeBytes();
+    const long long disk_used = app->_usb_transport.diskUsedBytes();
     if (disk_total > 0) {
         const long long tg = (disk_total + 500000000LL) / 1000000000LL;
-        if (disk_free >= 0) {
-            const long long fg = (disk_free + 500000000LL) / 1000000000LL;
-            snprintf(disk, sizeof(disk), "%lldGB · còn %lldGB trống", tg, fg);
+        if (disk_used >= 0) {
+            const long long ug = (disk_used + 500000000LL) / 1000000000LL;
+            snprintf(disk, sizeof(disk), "%lldGB · đã dùng %lldGB", tg, ug);
         } else {
             snprintf(disk, sizeof(disk), "%lldGB", tg);
         }

@@ -672,11 +672,13 @@ static constexpr char kLockdownGetValueKeyXmlFormat[] =
 // Dung lượng ổ cứng: hỏi TỪNG khóa riêng trong domain com.apple.disk_usage (Domain + Key).
 // KHÔNG hỏi nguyên domain (GetValue Domain không Key) vì iOS mới trả cây dữ liệu ~75KB làm tràn
 // buffer TLS/lockdown và hỏng phiên. Mỗi khóa đơn trả 1 integer nhỏ.
-// Khảo sát iPhone16,2 iOS 27: TotalDataAvailable (~148GB) gồm cả purgeable nên lớn sai; số khớp
-// "Còn trống" của Cài đặt là AmountDataAvailable (loại purgeable). Dùng nó làm dung lượng trống.
+// Khảo sát iPhone16,2 iOS 27: "Còn trống" của Settings (tính purgeable) KHÔNG đọc byte-chính-xác qua
+// USB. Thay vào đó hiển thị "đã dùng" = TotalDataCapacity - AmountDataAvailable (≈ khớp "Đã dùng" của
+// Settings vì cùng tính purgeable là đã dùng). Tổng = TotalDiskCapacity.
 static constexpr const char *kDiskUsageKeys[] = {
     "TotalDiskCapacity",    // index 0 -> _disk_total (tổng, vd 256GB)
-    "AmountDataAvailable",  // index 1 -> _disk_free (trống thật, loại purgeable)
+    "TotalDataCapacity",    // index 1 -> _disk_datacap (vùng dữ liệu)
+    "AmountDataAvailable",  // index 2 -> _disk_free (trống chắc chắn, loại purgeable)
 };
 static constexpr size_t kDiskUsageKeyCount =
     sizeof(kDiskUsageKeys) / sizeof(kDiskUsageKeys[0]);
@@ -1174,6 +1176,7 @@ bool HCCUSBTransport::start(usb_device_handle_t device, uint8_t out_endpoint, ui
     _querying_disk = false;
     _disk_index = 0;
     _disk_total = -1;
+    _disk_datacap = -1;
     _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
@@ -2668,6 +2671,8 @@ void HCCUSBTransport::handleDiskUsageResponse(const uint8_t *body, size_t length
     if (_disk_index == 0) {
         _disk_total = v;
     } else if (_disk_index == 1) {
+        _disk_datacap = v;
+    } else if (_disk_index == 2) {
         _disk_free = v;
     }
     printf("[HCC INFO] disk %s = %lld (byte)\n", key, v);
@@ -2966,6 +2971,7 @@ bool HCCUSBTransport::processTlsDeferred()
         _querying_disk = false;
         _disk_index = 0;
         _disk_total = -1;
+        _disk_datacap = -1;
         _disk_free = -1;
         queueNextTlsLockdownRequest();
         logTlsMemory("HANDSHAKE-PASS");
@@ -3379,6 +3385,7 @@ void HCCUSBTransport::stopForDeviceGone()
     _querying_disk = false;
     _disk_index = 0;
     _disk_total = -1;
+    _disk_datacap = -1;
     _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
@@ -3442,6 +3449,7 @@ void HCCUSBTransport::stopForShutdown()
     _querying_disk = false;
     _disk_index = 0;
     _disk_total = -1;
+    _disk_datacap = -1;
     _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;

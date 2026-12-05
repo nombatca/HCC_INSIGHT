@@ -100,6 +100,11 @@ public:
     // ---- Dung lượng ổ cứng (lockdown GetValue domain com.apple.disk_usage), byte. -1 nếu chưa có.
     long long diskTotalBytes() const { return _disk_total; }
     long long diskFreeBytes() const { return _disk_free; }
+    long long diskDataCapacityBytes() const { return _disk_datacap; }
+    // Đã dùng (≈ Settings) = vùng dữ liệu - trống chắc chắn (tính cả purgeable là đã dùng). -1 nếu thiếu.
+    long long diskUsedBytes() const {
+        return (_disk_datacap > 0 && _disk_free >= 0) ? (_disk_datacap - _disk_free) : -1;
+    }
 
     // ---- MobileGestalt (diagnostics_relay Request=MobileGestalt) ----
     // Báo cáo các khóa camera/Face ID/định danh mà device THỰC SỰ trả giá trị (mỗi dòng "KEY=VALUE").
@@ -501,7 +506,8 @@ private:
     bool _querying_disk = false;      // đang hỏi 1 khóa disk_usage (sau vòng SessionInfo)
     uint8_t _disk_index = 0;          // khóa disk_usage tiếp theo cần hỏi
     long long _disk_total = -1;       // TotalDiskCapacity (byte)
-    long long _disk_free = -1;        // TotalDataAvailable (byte)
+    long long _disk_datacap = -1;     // TotalDataCapacity (byte)
+    long long _disk_free = -1;        // AmountDataAvailable (byte)
     // Set by the UI to send EnterRecovery on the established session; consumed by the USB task.
     volatile bool _enter_recovery_requested = false;
     // On a reuse connect, query iOS/Wi-Fi over plaintext lockdown before StartSession so the
