@@ -799,6 +799,15 @@ static bool busIdleLow(void)
     }
     sdataDrive(true);
     sdata(0);
+    // Mạch chuyển mức + VIO có pull-up: bus nghỉ ở mức CAO là BÌNH THƯỜNG (bus đang sống), không
+    // phải lỗi. Guard idle-low chỉ đúng cho nối thẳng (chỉ pull-down nội). Khi có DIR (level shifter)
+    // thì bỏ qua guard này; chống USID ảo đã chuyển sang probeUsid (loại khi định danh toàn 0xFF).
+    if (PIN_DIR_SDATA >= 0) {
+        if (highs > 0) {
+            ESP_LOGI(TAG, "Bus nghỉ mức cao (VIO pull-up) qua level shifter - OK, vẫn quét");
+        }
+        return true;
+    }
     return highs == 0;
 }
 
@@ -828,6 +837,12 @@ static bool probeUsid(uint8_t usid, UsidResult &u)
     u.id_ok[2] = true;
     u.id_ok[0] = readReg(usid, 0x1D, &u.id_regs[0]);
     u.id_ok[1] = readReg(usid, 0x1E, &u.id_regs[1]);
+    // Chống USID ảo khi bus kẹt mức cao (level shifter + VIO pull-up, không có slave): mọi lần đọc ra
+    // 0xFF. Chỉ xảy ra với usid=15 (0x1F[3:0]=0xF). Loại nếu cả 3 thanh ghi định danh đều 0xFF.
+    if (r1 == 0xFF && u.id_ok[0] && u.id_regs[0] == 0xFF && u.id_ok[1] && u.id_regs[1] == 0xFF) {
+        ESP_LOGW(TAG, "USID 0x%X: 0x1F/0x1D/0x1E đều 0xFF (bus kéo cao, không slave) - bỏ (nghi ảo)", usid);
+        return false;
+    }
     ESP_LOGI(TAG, "USID 0x%X: 0x1F=0x%02X 0x1D=%s0x%02X 0x1E=%s0x%02X", usid, r1, u.id_ok[0] ? "" : "?",
              u.id_regs[0], u.id_ok[1] ? "" : "?", u.id_regs[1]);
     return true;
