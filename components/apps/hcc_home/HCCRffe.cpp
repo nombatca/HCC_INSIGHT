@@ -29,6 +29,14 @@
 #ifndef CONFIG_HCC_RFFE_HALF_PERIOD_US
 #define CONFIG_HCC_RFFE_HALF_PERIOD_US 5
 #endif
+// Chân điều khiển DIR của mạch chuyển mức dual-mode (LVC1T45) để SCAN qua level shifter.
+// DIR=1 -> A->B (P4 đẩy ra bus), DIR=0 -> B->A (nhận). -1 = nối thẳng / không có mạch (bỏ qua).
+#ifndef CONFIG_HCC_RFFE_DIR_SCLK_GPIO
+#define CONFIG_HCC_RFFE_DIR_SCLK_GPIO -1
+#endif
+#ifndef CONFIG_HCC_RFFE_DIR_SDATA_GPIO
+#define CONFIG_HCC_RFFE_DIR_SDATA_GPIO -1
+#endif
 
 namespace HCCRffe {
 
@@ -37,6 +45,8 @@ static const char *RFFE_DIR = BSP_SD_MOUNT_POINT "/rffe";
 
 static const int PIN_SCLK = CONFIG_HCC_RFFE_SCLK_GPIO;
 static const int PIN_SDATA = CONFIG_HCC_RFFE_SDATA_GPIO;
+static const int PIN_DIR_SCLK = CONFIG_HCC_RFFE_DIR_SCLK_GPIO;    // DIR shifter trên dây SCLK (vật lý)
+static const int PIN_DIR_SDATA = CONFIG_HCC_RFFE_DIR_SDATA_GPIO;  // DIR shifter trên dây SDATA (vật lý)
 static const uint32_t HALF_US = CONFIG_HCC_RFFE_HALF_PERIOD_US;
 
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -616,8 +626,25 @@ static inline void sdata(int v)
     gpio_set_level(static_cast<gpio_num_t>(s_pin_dat), v);
 }
 
+// Đặt DIR của mạch chuyển mức cho shifter trên 1 chân vật lý. level=1 -> A->B (P4 đẩy ra bus),
+// level=0 -> B->A (nhận). Bỏ qua nếu chân đó không có DIR (nối thẳng).
+static inline void dirWrite(int phys_pin, int level)
+{
+    int dir = -1;
+    if (phys_pin == PIN_SCLK) {
+        dir = PIN_DIR_SCLK;
+    } else if (phys_pin == PIN_SDATA) {
+        dir = PIN_DIR_SDATA;
+    }
+    if (dir >= 0) {
+        gpio_set_level(static_cast<gpio_num_t>(dir), level);
+    }
+}
+
 static inline void sdataDrive(bool drive)
 {
+    // Mạch chuyển mức: SDATA cùng chiều với P4 (đẩy khi gửi lệnh, nhận lúc slave trả data / bus park).
+    dirWrite(s_pin_dat, drive ? 1 : 0);
     gpio_set_direction(static_cast<gpio_num_t>(s_pin_dat), drive ? GPIO_MODE_INPUT_OUTPUT : GPIO_MODE_INPUT);
 }
 
@@ -635,6 +662,18 @@ static void gpioInit(void)
     gpio_config(&io);
     gpio_set_level(static_cast<gpio_num_t>(PIN_SCLK), 0);
     gpio_set_level(static_cast<gpio_num_t>(PIN_SDATA), 0);
+    // Chân DIR mạch chuyển mức (nếu có): output, mặc định 0 = chiều NHẬN (board không đẩy bus khi rảnh).
+    uint64_t dir_mask = 0;
+    if (PIN_DIR_SCLK >= 0) dir_mask |= (1ULL << (PIN_DIR_SCLK & 63));
+    if (PIN_DIR_SDATA >= 0) dir_mask |= (1ULL << (PIN_DIR_SDATA & 63));
+    if (dir_mask != 0) {
+        gpio_config_t dio = {};
+        dio.pin_bit_mask = dir_mask;
+        dio.mode = GPIO_MODE_OUTPUT;
+        gpio_config(&dio);
+        if (PIN_DIR_SCLK >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SCLK), 0);
+        if (PIN_DIR_SDATA >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SDATA), 0);
+    }
     s_gpio_ready = true;
 }
 
@@ -645,6 +684,10 @@ static void setOrientation(bool swapped)
     s_pin_dat = swapped ? PIN_SCLK : PIN_SDATA;
     gpio_set_direction(static_cast<gpio_num_t>(s_pin_clk), GPIO_MODE_INPUT_OUTPUT);
     gpio_set_direction(static_cast<gpio_num_t>(s_pin_dat), GPIO_MODE_INPUT_OUTPUT);
+    // Mạch chuyển mức: P4 là master -> clock luôn đẩy ra bus; data bắt đầu ở chế độ đẩy (sẽ do
+    // sdataDrive lật sang nhận lúc đọc). DIR theo chân VẬT LÝ nên khớp cả khi đảo dây (swapped).
+    dirWrite(s_pin_clk, 1);
+    dirWrite(s_pin_dat, 1);
     sclk(0);
     sdata(0);
     esp_rom_delay_us(50);
@@ -1122,6 +1165,9 @@ bool claimPins(void)
 
 void releasePins(void)
 {
+    // Về chiều NHẬN: mạch chuyển mức ngừng đẩy ra bus máy khi không quét (tránh xung đột với RF master).
+    if (PIN_DIR_SCLK >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SCLK), 0);
+    if (PIN_DIR_SDATA >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SDATA), 0);
     s_gpio_ready = false;  // chân đã bị cấu hình lại (PARLIO): lần quét sau gọi gpioInit lại
     s_busy = false;
 }
