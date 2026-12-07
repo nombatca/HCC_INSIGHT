@@ -1,5 +1,5 @@
 /*
- * Nguồn PARLIO RX (ESP32-P4): lấy mẫu liên tục 2 dây SCLK / SDATA bằng DMA vào bộ đệm vòng 16 x 4032 byte
+ * Nguồn PARLIO RX (ESP32-P4): lấy mẫu liên tục 2 dây SCLK / SDATA bằng DMA vào bộ đệm vòng 17 x 4032 byte
  * trong RAM nội. Chỉ nghe: PARLIO RX chỉ cấu hình chân vào, điện trở kéo trong chip bị tắt.
  *
  * Phát hiện mất dữ liệu: ISR đẩy từng chunk vào hàng đợi; hàng đợi đầy (giải mã không kịp) hoặc bộ giải mã tụt
@@ -23,8 +23,10 @@ namespace HCCSpmiSource {
 namespace {
 
 const char *TAG = "HCCSpmiParlio";
-constexpr size_t DESC_BYTES = 4032;  // bội 64, vừa một mô tả DMA
-constexpr size_t NDESC = 16;
+constexpr size_t DESC_BYTES = 4032;  // bội 64, vừa một mô tả DMA (<= 4095 giới hạn 1 mô tả)
+// NDESC=17 -> RING_BYTES = 68544 > eof_data_len (0xFFFF=65535): IDF mới yêu cầu buffer > eof_data_len
+// cho soft delimiter (partial_rx_en = thu vô hạn, EOF chỉ là mốc, không dừng).
+constexpr size_t NDESC = 17;
 constexpr size_t RING_BYTES = DESC_BYTES * NDESC;
 
 struct Chunk {
