@@ -206,7 +206,9 @@ void captureTask(void *)
         parlio_rx_soft_delimiter_config_t dc = {};
         dc.sample_edge = PARLIO_SAMPLE_EDGE_POS;
         dc.bit_pack_order = PARLIO_BIT_PACK_ORDER_LSB;
-        dc.eof_data_len = 0xFFFF;
+        // Bội của DESC_BYTES (và 64) + nhỏ hơn ring 1 descriptor: EOF rơi đúng ranh giới descriptor
+        // -> không tạo mảnh DMA lẻ (tránh lỗi esp_cache_msync "not aligned 0x40").
+        dc.eof_data_len = DESC_BYTES * (NDESC - 1);  // 64512 = 0xFC00
         dc.timeout_ticks = 0;
         r = parlio_new_rx_soft_delimiter(&dc, &deli);
     }
