@@ -171,6 +171,11 @@ const char *kPath = BSP_SD_MOUNT_POINT "/i2c/baseline.ibl";
 bool save(const char *name, const AddrStat *cur, int ncur, uint32_t total, const HCCI2CStream::RegCell *regs,
           int nreg, char *msg, size_t n)
 {
+    const esp_err_t mnt = bsp_sdcard_mount();
+    if (mnt != ESP_OK && mnt != ESP_ERR_INVALID_STATE) {  // INVALID_STATE = đã mount sẵn
+        snprintf(msg, n, "Chưa gắn/đọc được thẻ SD (%s)", esp_err_to_name(mnt));
+        return false;
+    }
     mkdir(kDir, 0775);
     FILE *f = fopen(kPath, "w");
     if (f == nullptr) {
@@ -204,6 +209,7 @@ bool save(const char *name, const AddrStat *cur, int ncur, uint32_t total, const
 
 bool load(Baseline &out)
 {
+    bsp_sdcard_mount();
     FILE *f = fopen(kPath, "r");
     if (f == nullptr) {
         return false;
@@ -256,6 +262,7 @@ bool load(Baseline &out)
 
 bool exists(void)
 {
+    bsp_sdcard_mount();
     struct stat st;
     return stat(kPath, &st) == 0;
 }
