@@ -301,7 +301,8 @@ void onSaveBaseline(lv_event_t *)
         return;
     }
     char msg[128] = "";
-    const bool ok = HCCI2CBaseline::save("main_tot", s.addr, s.naddr, s.total_phases, msg, sizeof(msg));
+    const bool ok =
+        HCCI2CBaseline::save("main_tot", s.addr, s.naddr, s.total_phases, s.reg, s.nreg, msg, sizeof(msg));
     if (ok) {
         v.have_baseline = HCCI2CBaseline::load(v.baseline);
     }

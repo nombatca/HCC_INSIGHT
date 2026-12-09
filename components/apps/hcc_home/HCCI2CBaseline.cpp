@@ -72,6 +72,70 @@ int compare(const Baseline &b, const AddrStat *cur, int ncur, CmpRow *out, int m
     return m;
 }
 
+int compareReg(const Baseline &b, uint8_t addr, const HCCI2CStream::RegCell *cur, int ncur, RegCmpRow *out,
+               int maxout)
+{
+    using HCCI2CStream::RegCell;
+    auto findReg = [](const RegCell *a, int n, uint8_t ad, uint8_t rg) -> const RegCell * {
+        for (int i = 0; i < n; ++i) {
+            if (a[i].addr == ad && a[i].reg == rg) {
+                return &a[i];
+            }
+        }
+        return nullptr;
+    };
+    // Giá trị chính của một ô: ưu tiên value GHI (rail do write đặt), nếu không có thì value ĐỌC.
+    auto primary = [](const RegCell &c, bool &ok) -> uint8_t {
+        if (c.has_w) {
+            ok = true;
+            return c.wval;
+        }
+        if (c.has_r) {
+            ok = true;
+            return c.rval;
+        }
+        ok = false;
+        return 0;
+    };
+
+    int m = 0;
+    for (int i = 0; i < b.nreg && m < maxout; ++i) {
+        if (b.reg[i].addr != addr) {
+            continue;
+        }
+        RegCmpRow &r = out[m++];
+        r = RegCmpRow();
+        r.reg = b.reg[i].reg;
+        r.in_base = true;
+        r.base = b.reg[i];
+        const RegCell *c = findReg(cur, ncur, addr, r.reg);
+        if (c == nullptr) {
+            r.v = V_MISSING;
+            continue;
+        }
+        r.in_cur = true;
+        r.cur = *c;
+        bool bok = false, cok = false;
+        const uint8_t bv = primary(r.base, bok), cv = primary(r.cur, cok);
+        r.v = (bok && cok && bv != cv) ? V_COUNT_DIFF : V_OK;
+    }
+    for (int i = 0; i < ncur && m < maxout; ++i) {
+        if (cur[i].addr != addr) {
+            continue;
+        }
+        if (findReg(b.reg, b.nreg, addr, cur[i].reg) != nullptr) {
+            continue;
+        }
+        RegCmpRow &r = out[m++];
+        r = RegCmpRow();
+        r.reg = cur[i].reg;
+        r.in_cur = true;
+        r.cur = cur[i];
+        r.v = V_NEW;
+    }
+    return m;
+}
+
 const char *verdictText(Verdict v)
 {
     switch (v) {
@@ -104,7 +168,8 @@ const char *kDir = BSP_SD_MOUNT_POINT "/i2c";
 const char *kPath = BSP_SD_MOUNT_POINT "/i2c/baseline.ibl";
 }  // namespace
 
-bool save(const char *name, const AddrStat *cur, int ncur, uint32_t total, char *msg, size_t n)
+bool save(const char *name, const AddrStat *cur, int ncur, uint32_t total, const HCCI2CStream::RegCell *regs,
+          int nreg, char *msg, size_t n)
 {
     mkdir(kDir, 0775);
     FILE *f = fopen(kPath, "w");
@@ -115,7 +180,10 @@ bool save(const char *name, const AddrStat *cur, int ncur, uint32_t total, char 
     if (ncur > kMaxAddr) {
         ncur = kMaxAddr;
     }
-    fprintf(f, "HCCI2C-BASELINE v1\n");
+    if (nreg > kMaxReg) {
+        nreg = kMaxReg;
+    }
+    fprintf(f, "HCCI2C-BASELINE v2\n");
     fprintf(f, "name %.31s\n", name && name[0] ? name : "main_tot");
     fprintf(f, "total %u\n", (unsigned)total);
     for (int i = 0; i < ncur; ++i) {
@@ -123,8 +191,14 @@ bool save(const char *name, const AddrStat *cur, int ncur, uint32_t total, char 
         fprintf(f, "addr %02X R %u W %u an %u dn %u by %u\n", a.addr, (unsigned)a.reads, (unsigned)a.writes,
                 (unsigned)a.addr_nacks, (unsigned)a.data_nacks, (unsigned)a.bytes);
     }
+    for (int i = 0; i < nreg; ++i) {
+        const HCCI2CStream::RegCell &c = regs[i];
+        fprintf(f, "reg %02X %02X w %u %02X r %u %02X\n", c.addr, c.reg, c.has_w ? (unsigned)c.wn : 0u,
+                (unsigned)c.wval, c.has_r ? (unsigned)c.rn : 0u, (unsigned)c.rval);
+    }
     fclose(f);
-    snprintf(msg, n, "Đã lưu chuẩn: %d địa chỉ -> %s", ncur, kPath + strlen(BSP_SD_MOUNT_POINT) + 1);
+    snprintf(msg, n, "Đã lưu chuẩn: %d địa chỉ, %d thanh ghi -> %s", ncur, nreg,
+             kPath + strlen(BSP_SD_MOUNT_POINT) + 1);
     return true;
 }
 
@@ -145,6 +219,7 @@ bool load(Baseline &out)
         unsigned total = 0;
         char nm[32] = "";
         unsigned addr, r, w, an, dn, by;
+        unsigned raddr, rreg, wn, wv, rn, rv;
         if (sscanf(line, "total %u", &total) == 1) {
             out.total_phases = total;
         } else if (sscanf(line, "name %31s", nm) == 1) {
@@ -159,6 +234,19 @@ bool load(Baseline &out)
                 a.addr_nacks = an;
                 a.data_nacks = dn;
                 a.bytes = by;
+            }
+        } else if (sscanf(line, "reg %x %x w %u %x r %u %x", &raddr, &rreg, &wn, &wv, &rn, &rv) == 6) {
+            if (out.nreg < kMaxReg) {
+                HCCI2CStream::RegCell &c = out.reg[out.nreg++];
+                c = HCCI2CStream::RegCell();
+                c.addr = (uint8_t)raddr;
+                c.reg = (uint8_t)rreg;
+                c.wn = wn;
+                c.wval = (uint8_t)wv;
+                c.has_w = wn > 0;
+                c.rn = rn;
+                c.rval = (uint8_t)rv;
+                c.has_r = rn > 0;
             }
         }
     }

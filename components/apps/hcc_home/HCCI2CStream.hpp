@@ -15,6 +15,21 @@ namespace HCCI2CStream {
 
 constexpr int kMaxAddr = 32;        // số địa chỉ 7-bit theo dõi (đủ cho bus baseband)
 constexpr int kRecentPhases = 128;  // vòng pha gần nhất để hiển thị bảng
+constexpr int kMaxReg = 256;        // số ô (địa chỉ, thanh ghi) theo dõi
+
+// Một thanh ghi của một địa chỉ: giá trị ghi/đọc gần nhất + số lần. Byte đầu của pha GHI là offset thanh ghi,
+// các byte sau là giá trị (giả định tự tăng offset - quy ước phổ biến của PMIC). Pha ĐỌC dùng offset do pha
+// GHI trước đó đặt (con trỏ thanh ghi).
+struct RegCell {
+    uint8_t addr = 0;
+    uint8_t reg = 0;
+    uint8_t wval = 0;
+    uint8_t rval = 0;
+    uint32_t wn = 0;  // số lần ghi
+    uint32_t rn = 0;  // số lần đọc
+    bool has_w = false;
+    bool has_r = false;
+};
 
 class Decoder {
 public:
@@ -62,6 +77,10 @@ public:
     uint64_t lostSamples() const { return _lost; }
     uint64_t samples() const { return _t; }
     uint64_t sclRises() const { return _scl_rises; }  // ước lượng tần số SCL
+
+    // ---- Bản đồ thanh ghi ----
+    int regCount() const { return _nregs; }
+    const RegCell &regCell(int i) const { return _regs[i]; }
 
     // ---- Vòng pha gần nhất (0 = mới nhất) ----
     int recentCount() const { return _rcount; }
@@ -118,6 +137,8 @@ private:
     void commitPhase();
     void dropPhase();
     void addStat(const HCCI2CAnalyze::Phase &p);
+    void accumReg(const HCCI2CAnalyze::Phase &p);
+    RegCell *regSlot(uint8_t addr, uint8_t reg);
 
     // Trạng thái giải mã
     uint8_t _last_packed = 0x01;  // sentinel không-đồng-mức -> buộc xử lý byte đầu sau reset/idle/lost
@@ -143,6 +164,11 @@ private:
     // Vòng pha gần nhất
     HCCI2CAnalyze::Phase _recent[kRecentPhases];
     int _rhead = 0, _rcount = 0;
+
+    // Bản đồ thanh ghi + con trỏ thanh ghi theo địa chỉ (đặt bởi pha ghi, dùng cho pha đọc).
+    RegCell _regs[kMaxReg];
+    int _nregs = 0;
+    int16_t _ptr[128];  // -1 = chưa biết
 };
 
 }  // namespace HCCI2CStream

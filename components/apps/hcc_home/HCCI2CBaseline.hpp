@@ -16,16 +16,20 @@
 #include <stddef.h>
 
 #include "HCCI2CAnalyze.hpp"
+#include "HCCI2CStream.hpp"
 
 namespace HCCI2CBaseline {
 
 constexpr int kMaxAddr = 32;
+constexpr int kMaxReg = 128;
 
 struct Baseline {
     char name[32] = "";
     uint32_t total_phases = 0;
     int n = 0;
     HCCI2CAnalyze::AddrStat addr[kMaxAddr];
+    int nreg = 0;
+    HCCI2CStream::RegCell reg[kMaxReg];
 };
 
 enum Verdict { V_OK, V_COUNT_DIFF, V_MISSING, V_NACK_NOW, V_NEW };
@@ -44,9 +48,24 @@ int compare(const Baseline &b, const HCCI2CAnalyze::AddrStat *cur, int ncur, Cmp
 
 const char *verdictText(Verdict v);
 
+// So thanh ghi của MỘT địa chỉ: gom reg (hợp chuẩn + hiện tại), verdict theo GIÁ TRỊ GHI (rail do write đặt);
+// nếu chuẩn chỉ đọc thì so giá trị đọc. THIẾU = reg chuẩn có mà nay không chạm; KHÁC(LỆCH) = value khác;
+// LẠ = reg mới. Trả số dòng.
+struct RegCmpRow {
+    uint8_t reg = 0;
+    bool in_base = false;
+    bool in_cur = false;
+    HCCI2CStream::RegCell base;
+    HCCI2CStream::RegCell cur;
+    Verdict v = V_OK;
+};
+int compareReg(const Baseline &b, uint8_t addr, const HCCI2CStream::RegCell *cur, int ncur, RegCmpRow *out,
+               int maxout);
+
 // ---- I/O thẻ SD (chỉ ESP) ----
-// Lưu bộ đếm hiện tại làm chuẩn (ghi đè khe đang dùng).
-bool save(const char *name, const HCCI2CAnalyze::AddrStat *cur, int ncur, uint32_t total, char *msg, size_t n);
+// Lưu bộ đếm + bản đồ thanh ghi hiện tại làm chuẩn (ghi đè khe đang dùng).
+bool save(const char *name, const HCCI2CAnalyze::AddrStat *cur, int ncur, uint32_t total,
+          const HCCI2CStream::RegCell *regs, int nreg, char *msg, size_t n);
 bool load(Baseline &out);  // đọc khe chuẩn đang dùng
 bool exists(void);
 void remove(void);

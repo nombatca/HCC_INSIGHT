@@ -23,6 +23,7 @@ void hccMemoryReport(const char *where);
 #include "HCCRffeView.hpp"
 #include "HCCI2CScopeView.hpp"
 #include "HCCI2CMonitorView.hpp"
+#include "HCCI2CRegView.hpp"
 #include "HCCLogicView.hpp"
 #include "HCCSpmiView.hpp"
 #include "HCCEepromView.hpp"
@@ -2360,6 +2361,25 @@ void HCCHome::onI2CMonitorBack(lv_event_t *event)
     }
 }
 
+void HCCHome::onI2CRegClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCI2CRegView::show(app->_screen, onI2CRegBack, app);
+}
+
+void HCCHome::onI2CRegBack(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app != nullptr) {
+        app->showI2C();
+    }
+}
+
 // Gọi từ task chụp sóng (nhân 0): dùng chung bus GPIO4/5 với I2C SCANNER / EEPROM.
 void *HCCHome::i2cBusForScope(void *user)
 {
@@ -3062,6 +3082,16 @@ void HCCHome::showI2C()
     lv_obj_center(mon_label);
     lv_obj_set_style_text_font(mon_label, &lv_font_be_vietnam_18, 0);
 
+    lv_obj_t *reg_button = lv_btn_create(_screen);
+    lv_obj_set_size(reg_button, 180, 60);
+    lv_obj_align(reg_button, LV_ALIGN_TOP_LEFT, 616, 105);
+    lv_obj_set_style_bg_color(reg_button, lv_color_hex(0x7A4FD8), 0);
+    lv_obj_add_event_cb(reg_button, onI2CRegClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t *reg_label = lv_label_create(reg_button);
+    lv_label_set_text(reg_label, "THANH GHI");
+    lv_obj_center(reg_label);
+    lv_obj_set_style_text_font(reg_label, &lv_font_be_vietnam_18, 0);
+
     _scan_status_label = lv_label_create(_screen);
     lv_label_set_text(
         _scan_status_label,
@@ -3070,7 +3100,7 @@ void HCCHome::showI2C()
     lv_obj_align(
         _scan_status_label,
         LV_ALIGN_TOP_LEFT,
-        612,
+        812,
         122
     );
     lv_obj_set_style_text_color(

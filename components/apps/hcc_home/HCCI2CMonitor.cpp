@@ -235,6 +235,15 @@ private:
         for (int i = 0; i < nr; ++i) {
             p.recent[i] = dec.recent(i);
         }
+        // Bản đồ thanh ghi.
+        int nrg = dec.regCount();
+        if (nrg > kSnapRegs) {
+            nrg = kSnapRegs;
+        }
+        p.nreg = nrg;
+        for (int i = 0; i < nrg; ++i) {
+            p.reg[i] = dec.regCell(i);
+        }
         unlock();
     }
 

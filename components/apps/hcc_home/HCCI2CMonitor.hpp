@@ -18,6 +18,7 @@
 namespace HCCI2CMonitor {
 
 constexpr int kSnapRecent = 24;  // số pha gần nhất đưa lên giao diện
+constexpr int kSnapRegs = 128;   // số ô thanh ghi đưa lên giao diện
 
 enum class State { IDLE, WAIT_SIGNAL, DETECTING, CAPTURING, OVERFLOW, STOPPED, ERROR };
 
@@ -40,6 +41,9 @@ struct Snapshot {
 
     int nrecent = 0;
     HCCI2CAnalyze::Phase recent[kSnapRecent];  // 0 = mới nhất
+
+    int nreg = 0;
+    HCCI2CStream::RegCell reg[kSnapRegs];
 };
 
 // Bắt đầu chụp liên tục. hw_confirmed = đã xác nhận mạch chuyển mức (nguồn PARLIO bị khoá nếu false).
