@@ -44,6 +44,7 @@ struct View {
     int rate_sel = 0;
     bool compare_on = false;
     bool have_baseline = false;
+    uint32_t sticky_until = 0;  // giữ thông báo (lưu/so) tới mốc này, không bị refresh ghi đè
     HCCI2CBaseline::Baseline baseline;
 };
 
@@ -163,7 +164,8 @@ void refresh(void)
     lv_label_set_text(v.head, h);
     lv_obj_set_style_text_color(v.head, s.state == HCCI2CMonitor::State::OVERFLOW ? C_BAD : C_TEXT, 0);
 
-    if (v.status) {
+    const bool sticky = v.sticky_until != 0 && lv_tick_get() < v.sticky_until;
+    if (v.status && !sticky) {
         lv_label_set_text(v.status, s.msg);
         lv_obj_set_style_text_color(v.status,
                                     s.state == HCCI2CMonitor::State::ERROR ? C_BAD
@@ -298,6 +300,7 @@ void onSaveBaseline(lv_event_t *)
             lv_label_set_text(v.status, "Chưa có giao dịch để lưu chuẩn.");
             lv_obj_set_style_text_color(v.status, C_WARN, 0);
         }
+        v.sticky_until = lv_tick_get() + 4000;
         return;
     }
     char msg[128] = "";
@@ -310,6 +313,7 @@ void onSaveBaseline(lv_event_t *)
         lv_label_set_text(v.status, msg);
         lv_obj_set_style_text_color(v.status, ok ? C_OK : C_BAD, 0);
     }
+    v.sticky_until = lv_tick_get() + 4000;  // giữ thông báo 4s để đọc được
     updateCmpBtn();
 }
 
