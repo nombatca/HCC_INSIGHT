@@ -185,6 +185,29 @@ void HCCViText::markVietnamese(lv_obj_t *textarea)
     if (textarea) lv_obj_set_user_data(textarea, (void *)VI_TAG);
 }
 
+void HCCViText::applyIosStyle(lv_obj_t *keyboard)
+{
+    if (!keyboard) return;
+    // Nền bàn phím xám sáng kiểu iOS.
+    lv_obj_set_style_bg_color(keyboard, lv_color_hex(0xD1D5DB), 0);
+    lv_obj_set_style_bg_opa(keyboard, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(keyboard, 0, 0);
+    lv_obj_set_style_pad_all(keyboard, 6, 0);
+    lv_obj_set_style_pad_gap(keyboard, 6, 0);
+    lv_obj_set_style_text_font(keyboard, &lv_font_be_vietnam_22, 0);
+    // Phím: trắng, bo góc, chữ đậm.
+    lv_obj_set_style_bg_color(keyboard, lv_color_hex(0xFFFFFF), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(keyboard, LV_OPA_COVER, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(keyboard, lv_color_hex(0x101820), LV_PART_ITEMS);
+    lv_obj_set_style_radius(keyboard, 8, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(keyboard, 0, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(keyboard, 2, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_ofs_y(keyboard, 1, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_opa(keyboard, LV_OPA_30, LV_PART_ITEMS);
+    // Phím đang nhấn: xám nhạt.
+    lv_obj_set_style_bg_color(keyboard, lv_color_hex(0xB8C0CC), (lv_style_selector_t)LV_PART_ITEMS | LV_STATE_PRESSED);
+}
+
 lv_obj_t *HCCViText::createKeyboard(lv_obj_t *parent, lv_obj_t *textarea)
 {
     lv_obj_t *kb = lv_keyboard_create(parent);

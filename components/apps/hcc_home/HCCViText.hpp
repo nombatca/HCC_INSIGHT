@@ -16,4 +16,8 @@ public:
     // Đánh dấu 1 textarea là ô nhập tiếng Việt (Telex chỉ áp cho ô đã đánh dấu,
     // tránh làm hỏng ô ASCII như MODEL/CODE HEX/SOURCE).
     static void markVietnamese(lv_obj_t *textarea);
+
+    // Áp style bàn phím kiểu iOS cho một lv_keyboard đã có (nền sáng, phím bo góc, giãn cách,
+    // chữ đậm dễ đọc). An toàn với con trỏ null.
+    static void applyIosStyle(lv_obj_t *keyboard);
 };
