@@ -21,52 +21,7 @@ void Decoder::reset()
     _nstats = 0;
     _total_phases = 0;
     _rhead = _rcount = 0;
-}
-
-void Decoder::sample(int scl, int sda)
-{
-    scl = scl ? 1 : 0;
-    sda = sda ? 1 : 0;
-    ++_t;
-    if (_prev_scl < 0) {
-        _prev_scl = scl;
-        _prev_sda = sda;
-        return;
-    }
-    const int scl0 = _prev_scl, scl1 = scl;
-    const int sda0 = _prev_sda, sda1 = sda;
-    _prev_scl = scl;
-    _prev_sda = sda;
-
-    if (scl1 && !scl0) {
-        ++_scl_rises;
-    }
-
-    // START / STOP: SDA đổi mức khi SCL cao.
-    if (scl0 && scl1 && sda0 != sda1) {
-        if (sda0 && !sda1) {
-            startOrRestart();
-        } else {
-            stop();
-        }
-        return;
-    }
-    // Chỉ lấy mẫu bit tại cạnh lên SCL trong lúc giao dịch.
-    if (!_in_tx || !(scl1 && !scl0)) {
-        return;
-    }
-    if (_bits < 8) {
-        _byte = static_cast<uint8_t>((_byte << 1) | sda1);
-        ++_bits;
-        if (_bits == 8) {
-            onByte(_byte, _first);
-        }
-    } else {
-        onAck(sda1 == 0);  // ACK = SDA kéo thấp ở nhịp thứ 9
-        _bits = 0;
-        _byte = 0;
-        _first = false;
-    }
+    _last_packed = 0x01;
 }
 
 void Decoder::startOrRestart()
@@ -186,6 +141,7 @@ void Decoder::idle(uint64_t n)
     }
     _prev_scl = 1;
     _prev_sda = 1;
+    _last_packed = 0x01;  // buộc xử lý đầy đủ byte kế (lập lại _prev)
 }
 
 void Decoder::lost(uint64_t n)
@@ -200,6 +156,7 @@ void Decoder::lost(uint64_t n)
     _first = false;
     _which_ack = 0;
     _prev_scl = _prev_sda = -1;
+    _last_packed = 0x01;
 }
 
 }  // namespace HCCI2CStream

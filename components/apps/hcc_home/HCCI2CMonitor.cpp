@@ -134,25 +134,8 @@ public:
     void finish(void) { publish(true); }
 
 private:
-    // Giải mã 1 chiều đã chốt: SCL = dây (_sel==1 ? 1 : 0).
-    void feedSel(const uint8_t *d, size_t n)
-    {
-        HCCI2CStream::Decoder &dec = _dec[_sel];
-        const int sclw = _sel;  // 0: SCL=dây0 ; 1: SCL=dây1
-        for (size_t i = 0; i < n; ++i) {
-            uint8_t v = d[i];
-            for (int k = 0; k < 4; ++k) {
-                const int s = v & 3;
-                v >>= 2;
-                const int w0 = s & 1, w1 = (s >> 1) & 1;
-                if (sclw == 0) {
-                    dec.sample(w0, w1);
-                } else {
-                    dec.sample(w1, w0);
-                }
-            }
-        }
-    }
+    // Giải mã 1 chiều đã chốt: SCL = dây (_sel==1 ? 1 : 0). Dùng feedPacked (inline + bỏ-qua byte nghỉ).
+    void feedSel(const uint8_t *d, size_t n) { _dec[_sel].feedPacked(d, n, _sel == 1); }
 
     // Chưa chốt chiều: giải mã SONG SONG cả hai chiều (không mất giao dịch đầu) + đếm cạnh để chọn.
     void detectAndFeed(const uint8_t *d, size_t n)

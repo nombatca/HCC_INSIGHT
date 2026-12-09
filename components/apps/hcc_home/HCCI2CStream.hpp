@@ -20,8 +20,38 @@ class Decoder {
 public:
     void reset();
 
-    // Một mẫu: scl, sda = 0/1. Gọi tuần tự theo thời gian.
-    void sample(int scl, int sda);
+    // Một mẫu: scl, sda = 0/1. Gọi tuần tự theo thời gian. (inline cho đường nóng)
+    inline void sample(int scl, int sda) { step(scl ? 1 : 0, sda ? 1 : 0); }
+
+    // Nạp cả khối mẫu đã đóng gói 2 bit (bit0 = dây 0, bit1 = dây 1, 4 mẫu/byte, mẫu đầu ở 2 bit thấp).
+    // swap = true: SCL ở dây 1 (mạch đảo dây). CÓ bỏ-qua-nhanh byte đồng mức (bus nghỉ) để theo kịp 20 MHz.
+    inline void feedPacked(const uint8_t *d, size_t n, bool swap)
+    {
+        for (size_t i = 0; i < n; ++i) {
+            const uint8_t v = d[i];
+            // Byte đồng mức (cả 4 mẫu bằng nhau) và bằng byte trước -> không có cạnh nào -> chỉ trôi thời gian.
+            if (v == _last_packed && (v == 0x00 || v == 0x55 || v == 0xAA || v == 0xFF)) {
+                _t += 4;
+                continue;
+            }
+            _last_packed = v;
+            uint8_t x = v;
+            if (!swap) {
+                for (int k = 0; k < 4; ++k) {
+                    const int s = x & 3;
+                    x >>= 2;
+                    step(s & 1, (s >> 1) & 1);
+                }
+            } else {
+                for (int k = 0; k < 4; ++k) {
+                    const int s = x & 3;
+                    x >>= 2;
+                    step((s >> 1) & 1, s & 1);
+                }
+            }
+        }
+    }
+
     void idle(uint64_t n);  // n mẫu bus nghỉ (không có cạnh) - chỉ trôi thời gian
     void lost(uint64_t n);  // n mẫu mất (tràn DMA) - bỏ giao dịch đang dở, đồng bộ lại
 
@@ -41,6 +71,46 @@ public:
     }
 
 private:
+    // Lõi 1 mẫu (inline): đường không-cạnh hoàn toàn inline; chỉ khi có sự kiện mới gọi helper rời.
+    inline void step(int scl, int sda)
+    {
+        ++_t;
+        if (_prev_scl < 0) {
+            _prev_scl = scl;
+            _prev_sda = sda;
+            return;
+        }
+        const int scl0 = _prev_scl, scl1 = scl, sda0 = _prev_sda, sda1 = sda;
+        _prev_scl = scl;
+        _prev_sda = sda;
+        if (scl1 && !scl0) {
+            ++_scl_rises;
+        }
+        if (scl0 && scl1 && sda0 != sda1) {  // START / STOP
+            if (sda0 && !sda1) {
+                startOrRestart();
+            } else {
+                stop();
+            }
+            return;
+        }
+        if (!_in_tx || !(scl1 && !scl0)) {
+            return;
+        }
+        if (_bits < 8) {
+            _byte = static_cast<uint8_t>((_byte << 1) | sda1);
+            ++_bits;
+            if (_bits == 8) {
+                onByte(_byte, _first);
+            }
+        } else {
+            onAck(sda1 == 0);
+            _bits = 0;
+            _byte = 0;
+            _first = false;
+        }
+    }
+
     void startOrRestart();
     void stop();
     void onByte(uint8_t val, bool is_addr);
@@ -50,6 +120,7 @@ private:
     void addStat(const HCCI2CAnalyze::Phase &p);
 
     // Trạng thái giải mã
+    uint8_t _last_packed = 0x01;  // sentinel không-đồng-mức -> buộc xử lý byte đầu sau reset/idle/lost
     int _prev_scl = -1, _prev_sda = -1;
     bool _in_tx = false, _first = false;
     int _bits = 0;
