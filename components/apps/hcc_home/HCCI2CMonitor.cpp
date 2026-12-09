@@ -53,6 +53,7 @@ public:
         _lines_known = false;
         _edges[0] = _edges[1] = 0;
         _prev = -1;
+        _det_last = 0x01;
         _hz = hz ? hz : 1;
         _pos = 0;
         _t0 = esp_timer_get_time();
@@ -138,16 +139,22 @@ private:
     void feedSel(const uint8_t *d, size_t n) { _dec[_sel].feedPacked(d, n, _sel == 1); }
 
     // Chưa chốt chiều: giải mã SONG SONG cả hai chiều (không mất giao dịch đầu) + đếm cạnh để chọn.
+    // Dùng feedPacked (inline + bỏ-qua byte đồng mức) cho CẢ hai bộ giải mã để theo kịp 20 MHz; đếm cạnh
+    // trên đường riêng cũng bỏ-qua byte lặp đồng mức (byte đó không có cạnh nào).
     void detectAndFeed(const uint8_t *d, size_t n)
     {
+        _dec[0].feedPacked(d, n, false);  // giả định SCL = dây 0
+        _dec[1].feedPacked(d, n, true);   // giả định SCL = dây 1
         for (size_t i = 0; i < n; ++i) {
-            uint8_t v = d[i];
+            const uint8_t v = d[i];
+            if (v == _det_last && (v == 0x00 || v == 0x55 || v == 0xAA || v == 0xFF)) {
+                continue;  // byte đồng mức lặp -> 0 cạnh
+            }
+            _det_last = v;
+            uint8_t x = v;
             for (int k = 0; k < 4; ++k) {
-                const int s = v & 3;
-                v >>= 2;
-                const int w0 = s & 1, w1 = (s >> 1) & 1;
-                _dec[0].sample(w0, w1);  // giả định SCL=dây0
-                _dec[1].sample(w1, w0);  // giả định SCL=dây1
+                const int s = x & 3;
+                x >>= 2;
                 if (_prev >= 0) {
                     _edges[0] += (s ^ _prev) & 1;
                     _edges[1] += ((s ^ _prev) >> 1) & 1;
@@ -236,6 +243,7 @@ private:
     bool _lines_known = false;
     uint32_t _edges[2] = {0, 0};
     int _prev = -1;
+    uint8_t _det_last = 0x01;
     uint32_t _hz = 1;
     uint64_t _pos = 0;
     int64_t _t0 = 0, _last_act = 0, _last_pub = 0, _last_rise_us = 0;
