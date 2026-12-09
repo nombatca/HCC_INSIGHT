@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "HCCI2CBaseline.hpp"
 #include "HCCI2CMonitor.hpp"
 #include "HCCLayout.hpp"
 #include "HCCRffe.hpp"
@@ -35,12 +36,35 @@ struct View {
     lv_obj_t *head = nullptr;   // dòng trạng thái tổng
     lv_obj_t *addr_tbl = nullptr;
     lv_obj_t *recent = nullptr;
+    lv_obj_t *save_btn = nullptr;
+    lv_obj_t *cmp_btn = nullptr;
+    lv_obj_t *cmp_lbl = nullptr;
+    lv_obj_t *lbox_title = nullptr;
     lv_timer_t *timer = nullptr;
     int rate_sel = 0;
+    bool compare_on = false;
+    bool have_baseline = false;
+    HCCI2CBaseline::Baseline baseline;
 };
 
 View v;
 int s_rate = 0;  // nhớ giữa các lần mở
+
+const char *verdictColor(HCCI2CBaseline::Verdict vd)
+{
+    switch (vd) {
+    case HCCI2CBaseline::V_OK:
+        return "3DDC84";
+    case HCCI2CBaseline::V_COUNT_DIFF:
+        return "F0A04B";
+    case HCCI2CBaseline::V_MISSING:
+    case HCCI2CBaseline::V_NACK_NOW:
+        return "FF5A5A";
+    case HCCI2CBaseline::V_NEW:
+        return "35C2E0";
+    }
+    return "FFFFFF";
+}
 
 lv_obj_t *label(lv_obj_t *parent, const char *t, const lv_font_t *f, lv_color_t c)
 {
@@ -148,26 +172,59 @@ void refresh(void)
                                     0);
     }
 
-    // Bảng đếm theo địa chỉ.
-    char t[900];
+    // Bảng đếm theo địa chỉ - hoặc so với chuẩn (nếu bật).
+    char t[1200];
     int m = 0;
-    if (s.naddr == 0) {
-        m = snprintf(t, sizeof(t), "Chưa gom được giao dịch nào.");
+    if (v.compare_on && v.have_baseline) {
+        if (v.lbox_title) {
+            lv_label_set_text(v.lbox_title, "So với chuẩn (THIẾU/KHÔNG ĐÁP = đỏ, LỆCH = cam, LẠ = xanh):");
+        }
+        static HCCI2CBaseline::CmpRow rows[HCCI2CBaseline::kMaxAddr];
+        const int nr = HCCI2CBaseline::compare(v.baseline, s.addr, s.naddr, rows, HCCI2CBaseline::kMaxAddr);
+        for (int i = 0; i < nr && m < (int)sizeof(t) - 110; ++i) {
+            const HCCI2CBaseline::CmpRow &r = rows[i];
+            const char *name = refName(r.addr);
+            m += snprintf(t + m, sizeof(t) - m, "0x%02X %-7s ", r.addr, name);
+            if (r.in_base) {
+                m += snprintf(t + m, sizeof(t) - m, "chuẩn R%u/W%u", (unsigned)r.base.reads, (unsigned)r.base.writes);
+            } else {
+                m += snprintf(t + m, sizeof(t) - m, "chuẩn --");
+            }
+            if (r.in_cur) {
+                m += snprintf(t + m, sizeof(t) - m, " → nay R%u/W%u", (unsigned)r.cur.reads, (unsigned)r.cur.writes);
+                if (r.cur.addr_nacks) {
+                    m += snprintf(t + m, sizeof(t) - m, " addrNACK:%u", (unsigned)r.cur.addr_nacks);
+                }
+            } else {
+                m += snprintf(t + m, sizeof(t) - m, " → nay --");
+            }
+            m += snprintf(t + m, sizeof(t) - m, "  #%s %s#\n", verdictColor(r.v), HCCI2CBaseline::verdictText(r.v));
+        }
+        if (nr == 0) {
+            snprintf(t, sizeof(t), "Chưa có dữ liệu để so.");
+        }
     } else {
-        for (int i = 0; i < s.naddr; ++i) {
-            const HCCI2CAnalyze::AddrStat &a = s.addr[i];
-            if (m > (int)sizeof(t) - 80) {
-                break;
+        if (v.lbox_title) {
+            lv_label_set_text(v.lbox_title, "Theo địa chỉ (R / W / NACK):");
+        }
+        if (s.naddr == 0) {
+            m = snprintf(t, sizeof(t), "Chưa gom được giao dịch nào.");
+        } else {
+            for (int i = 0; i < s.naddr; ++i) {
+                const HCCI2CAnalyze::AddrStat &a = s.addr[i];
+                if (m > (int)sizeof(t) - 80) {
+                    break;
+                }
+                const char *name = refName(a.addr);
+                m += snprintf(t + m, sizeof(t) - m, "0x%02X %-7s  R:%-4u W:%-4u", a.addr, name, a.reads, a.writes);
+                if (a.addr_nacks) {
+                    m += snprintf(t + m, sizeof(t) - m, "  addrNACK:%u", a.addr_nacks);
+                }
+                if (a.data_nacks) {
+                    m += snprintf(t + m, sizeof(t) - m, "  dataNACK:%u", a.data_nacks);
+                }
+                m += snprintf(t + m, sizeof(t) - m, "  (%u byte)\n", a.bytes);
             }
-            const char *name = refName(a.addr);
-            m += snprintf(t + m, sizeof(t) - m, "0x%02X %-7s  R:%-4u W:%-4u", a.addr, name, a.reads, a.writes);
-            if (a.addr_nacks) {
-                m += snprintf(t + m, sizeof(t) - m, "  addrNACK:%u", a.addr_nacks);
-            }
-            if (a.data_nacks) {
-                m += snprintf(t + m, sizeof(t) - m, "  dataNACK:%u", a.data_nacks);
-            }
-            m += snprintf(t + m, sizeof(t) - m, "  (%u byte)\n", a.bytes);
         }
     }
     lv_label_set_text(v.addr_tbl, t);
@@ -216,6 +273,53 @@ void onRun(lv_event_t *)
 void onRate(lv_event_t *e)
 {
     s_rate = lv_dropdown_get_selected(lv_event_get_target(e));
+}
+
+void updateCmpBtn(void)
+{
+    if (v.cmp_lbl) {
+        lv_label_set_text(v.cmp_lbl, v.compare_on ? "TẮT SO" : "SO CHUẨN");
+    }
+    if (v.cmp_btn) {
+        if (v.have_baseline) {
+            lv_obj_clear_state(v.cmp_btn, LV_STATE_DISABLED);
+        } else {
+            lv_obj_add_state(v.cmp_btn, LV_STATE_DISABLED);
+        }
+    }
+}
+
+void onSaveBaseline(lv_event_t *)
+{
+    static HCCI2CMonitor::Snapshot s;
+    HCCI2CMonitor::snapshot(s);
+    if (s.naddr == 0) {
+        if (v.status) {
+            lv_label_set_text(v.status, "Chưa có giao dịch để lưu chuẩn.");
+            lv_obj_set_style_text_color(v.status, C_WARN, 0);
+        }
+        return;
+    }
+    char msg[128] = "";
+    const bool ok = HCCI2CBaseline::save("main_tot", s.addr, s.naddr, s.total_phases, msg, sizeof(msg));
+    if (ok) {
+        v.have_baseline = HCCI2CBaseline::load(v.baseline);
+    }
+    if (v.status) {
+        lv_label_set_text(v.status, msg);
+        lv_obj_set_style_text_color(v.status, ok ? C_OK : C_BAD, 0);
+    }
+    updateCmpBtn();
+}
+
+void onCompareToggle(lv_event_t *)
+{
+    if (!v.have_baseline) {
+        return;
+    }
+    v.compare_on = !v.compare_on;
+    updateCmpBtn();
+    refresh();
 }
 
 void onHwConfirm(lv_event_t *)
@@ -325,11 +429,16 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     const int bh = H - by - 150;
     const int lw = (W - 56 - 20) * 52 / 100;
     const int rw = (W - 56 - 20) - lw;
-    lv_obj_t *lb = monoBox(root, 28, by, lw, bh, "Theo địa chỉ (R / W / NACK):");
+    lv_obj_t *lb = monoBox(root, 28, by, lw, bh, "");
+    v.lbox_title = label(lb, "Theo địa chỉ (R / W / NACK):", &lv_font_be_vietnam_16, C_MUTED);
+    lv_obj_set_width(v.lbox_title, lw - 20);
+    lv_label_set_long_mode(v.lbox_title, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(v.lbox_title, 0, 0);
     v.addr_tbl = label(lb, "", &lv_font_be_vietnam_16, C_TEXT);
     lv_obj_set_width(v.addr_tbl, lw - 20);
     lv_label_set_long_mode(v.addr_tbl, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(v.addr_tbl, 0, 26);
+    lv_label_set_recolor(v.addr_tbl, true);  // tô màu verdict khi so chuẩn (#RRGGBB ...#)
+    lv_obj_set_pos(v.addr_tbl, 0, 44);
 
     lv_obj_t *rb = monoBox(root, 28 + lw + 20, by, rw, bh, "Giao dịch gần nhất (mới nhất trên cùng):");
     v.recent = label(rb, "", &lv_font_be_vietnam_16, C_TEXT);
@@ -370,8 +479,22 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     }
 
     // Hàng dưới.
-    lv_obj_t *back = button(root, "BACK", 160, 52, C_BTN, back_cb, back_user);
+    lv_obj_t *back = button(root, "BACK", 150, 52, C_BTN, back_cb, back_user);
     lv_obj_set_pos(back, 28, H - 70);
+    v.save_btn = button(root, "LƯU CHUẨN", 180, 52, lv_color_hex(0x1E7A5A), onSaveBaseline, nullptr);
+    lv_obj_set_pos(v.save_btn, 194, H - 70);
+    v.cmp_btn = lv_btn_create(root);
+    lv_obj_set_size(v.cmp_btn, 180, 52);
+    lv_obj_set_pos(v.cmp_btn, 390, H - 70);
+    lv_obj_set_style_bg_color(v.cmp_btn, lv_color_hex(0x7A4FD8), 0);
+    lv_obj_set_style_radius(v.cmp_btn, 10, 0);
+    lv_obj_set_style_shadow_width(v.cmp_btn, 0, 0);
+    lv_obj_add_event_cb(v.cmp_btn, onCompareToggle, LV_EVENT_CLICKED, nullptr);
+    v.cmp_lbl = label(v.cmp_btn, "SO CHUẨN", &lv_font_be_vietnam_18, C_TEXT);
+    lv_obj_center(v.cmp_lbl);
+
+    v.have_baseline = HCCI2CBaseline::exists() && HCCI2CBaseline::load(v.baseline);
+    updateCmpBtn();
 
     v.timer = lv_timer_create(onTimer, 150, nullptr);
     refresh();
