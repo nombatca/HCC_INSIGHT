@@ -36,6 +36,9 @@ struct Chunk {
 
 QueueHandle_t s_queue;
 volatile uint32_t s_isr_overruns;
+// Bộ đệm DMA cấp MỘT LẦN rồi giữ lại (không giải phóng giữa các lần thu): tránh phân mảnh RAM nội khiến
+// lần sau không cấp nổi khối 66 KB liền mạch ("hết RAM nội cho bộ đệm DMA").
+uint8_t *s_ring = nullptr;
 
 bool IRAM_ATTR onPartial(parlio_rx_unit_handle_t, const parlio_rx_event_data_t *e, void *)
 {
@@ -89,7 +92,10 @@ public:
         bool ok = false;
         uint32_t seen_ov = 0;
         esp_err_t r = ESP_OK;
-        uint8_t *ring = (uint8_t *)heap_caps_aligned_calloc(64, 1, RING_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+        if (s_ring == nullptr) {
+            s_ring = (uint8_t *)heap_caps_aligned_calloc(64, 1, RING_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+        }
+        uint8_t *ring = s_ring;
         if (ring == nullptr) {
             snprintf(err, es, "Hết RAM nội cho bộ đệm DMA (%u KB)", (unsigned)(RING_BYTES / 1024));
             goto out;
@@ -180,7 +186,7 @@ public:
         if (unit) {
             parlio_del_rx_unit(unit);
         }
-        heap_caps_free(ring);
+        // Không giải phóng s_ring: giữ lại dùng cho lần thu sau (tránh phân mảnh RAM nội).
         // Trả chân về vào-thả nổi (không gpio_reset_pin: hàm đó bật kéo lên, sẽ kéo bus đang nối lên 3,3 V).
         for (int pin : {pin_clk, pin_dat}) {
             gpio_set_direction((gpio_num_t)pin, GPIO_MODE_INPUT);

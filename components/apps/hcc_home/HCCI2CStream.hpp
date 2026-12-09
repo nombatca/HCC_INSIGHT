@@ -13,9 +13,9 @@
 
 namespace HCCI2CStream {
 
-constexpr int kMaxAddr = 32;        // số địa chỉ 7-bit theo dõi (đủ cho bus baseband)
-constexpr int kRecentPhases = 128;  // vòng pha gần nhất để hiển thị bảng
-constexpr int kMaxReg = 256;        // số ô (địa chỉ, thanh ghi) theo dõi
+constexpr int kMaxAddr = 32;       // số địa chỉ 7-bit theo dõi (đủ cho bus baseband)
+constexpr int kRecentPhases = 48;  // vòng pha gần nhất (giao diện chỉ lấy 24) - nhỏ để tiết kiệm RAM nội
+constexpr int kMaxReg = 192;       // số ô (địa chỉ, thanh ghi) theo dõi
 
 // Một thanh ghi của một địa chỉ: giá trị ghi/đọc gần nhất + số lần. Byte đầu của pha GHI là offset thanh ghi,
 // các byte sau là giá trị (giả định tự tăng offset - quy ước phổ biến của PMIC). Pha ĐỌC dùng offset do pha
