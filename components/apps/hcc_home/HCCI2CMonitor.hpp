@@ -1,0 +1,57 @@
+/*
+ * HCCI2CMonitor: CHỤP LIÊN TỤC bus I2C baseband bằng PARLIO RX (DMA, không tắt ngắt) + giải mã I2C theo
+ * luồng (HCCI2CStream) để bắt TRỌN chuỗi khởi tạo (hàng trăm ms). Khác HCCI2CScope (chụp 1 cửa sổ ~4ms
+ * bằng polling, tắt ngắt).
+ *
+ * Dùng chung nguồn PARLIO với SPMI/RFFE MONITOR (HCCSpmiSource::parlio) đi qua mạch chuyển mức. I2C chậm
+ * (<=1 MHz) nên lấy mẫu 20 MHz là dư (không gặp trần undersample như RFFE 28,8 MHz).
+ *
+ * Số đếm R/W/NACK theo địa chỉ chỉ là BẰNG CHỨNG HÀNH VI (so main tốt ↔ lỗi), KHÔNG phải kết luận hỏng IC.
+ */
+#pragma once
+
+#include <stdint.h>
+
+#include "HCCI2CAnalyze.hpp"
+#include "HCCI2CStream.hpp"
+
+namespace HCCI2CMonitor {
+
+constexpr int kSnapRecent = 24;  // số pha gần nhất đưa lên giao diện
+
+enum class State { IDLE, WAIT_SIGNAL, DETECTING, CAPTURING, OVERFLOW, STOPPED, ERROR };
+
+struct Snapshot {
+    State state = State::IDLE;
+    bool running = false;
+    bool lines_known = false;
+    bool swapped = false;  // SCL nằm ở dây 1 (mạch đảo dây)
+    uint32_t sample_hz = 0;
+    uint64_t samples = 0;  // tổng mẫu đã xử lý
+    uint64_t lost = 0;     // mẫu mất (tràn DMA)
+    uint32_t lost_chunks = 0;
+    uint32_t total_phases = 0;  // tổng giao dịch (pha địa chỉ)
+    uint32_t elapsed_ms = 0;
+    float scl_khz_peak = 0;  // tần số SCL ước lượng lúc hoạt động (chỉ để tham khảo)
+    char msg[128] = "";
+
+    int naddr = 0;
+    HCCI2CAnalyze::AddrStat addr[HCCI2CStream::kMaxAddr];
+
+    int nrecent = 0;
+    HCCI2CAnalyze::Phase recent[kSnapRecent];  // 0 = mới nhất
+};
+
+// Bắt đầu chụp liên tục. hw_confirmed = đã xác nhận mạch chuyển mức (nguồn PARLIO bị khoá nếu false).
+// sample_hz: 20 / 40 / 80 MHz (nên 20 MHz cho I2C). Trả false nếu đang bận / không tạo được task.
+bool start(uint32_t sample_hz, bool hw_confirmed);
+
+// Yêu cầu dừng (không chặn). Task tự kết thúc.
+void stop(void);
+
+bool running(void);
+
+// Chép snapshot an toàn luồng cho giao diện.
+void snapshot(Snapshot &out);
+
+}  // namespace HCCI2CMonitor

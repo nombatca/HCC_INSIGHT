@@ -1,0 +1,380 @@
+#include "HCCI2CMonitorView.hpp"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "HCCI2CMonitor.hpp"
+#include "HCCLayout.hpp"
+#include "HCCRffe.hpp"
+#include "HCCSpmiMonitor.hpp"
+
+namespace HCCI2CMonitorView {
+
+namespace {
+
+const lv_color_t C_BG = lv_color_hex(0x101820);
+const lv_color_t C_PANEL = lv_color_hex(0x0A1016);
+const lv_color_t C_TEXT = lv_color_hex(0xFFFFFF);
+const lv_color_t C_MUTED = lv_color_hex(0xB8C5CF);
+const lv_color_t C_SCL = lv_color_hex(0xF5C542);
+const lv_color_t C_SDA = lv_color_hex(0x35C2E0);
+const lv_color_t C_OK = lv_color_hex(0x3DDC84);
+const lv_color_t C_BAD = lv_color_hex(0xFF5A5A);
+const lv_color_t C_WARN = lv_color_hex(0xF0A04B);
+const lv_color_t C_BTN = lv_color_hex(0x2A3A48);
+
+const uint32_t RATES[] = {20000000, 40000000, 80000000};
+
+struct View {
+    lv_obj_t *root = nullptr;
+    lv_obj_t *rate_dd = nullptr;
+    lv_obj_t *run_btn = nullptr;
+    lv_obj_t *run_lbl = nullptr;
+    lv_obj_t *hw_box = nullptr;
+    lv_obj_t *status = nullptr;
+    lv_obj_t *head = nullptr;   // dòng trạng thái tổng
+    lv_obj_t *addr_tbl = nullptr;
+    lv_obj_t *recent = nullptr;
+    lv_timer_t *timer = nullptr;
+    int rate_sel = 0;
+};
+
+View v;
+int s_rate = 0;  // nhớ giữa các lần mở
+
+lv_obj_t *label(lv_obj_t *parent, const char *t, const lv_font_t *f, lv_color_t c)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_label_set_text(l, t);
+    lv_obj_set_style_text_font(l, f, 0);
+    lv_obj_set_style_text_color(l, c, 0);
+    return l;
+}
+
+lv_obj_t *button(lv_obj_t *parent, const char *t, int w, int h, lv_color_t bg, lv_event_cb_t cb, void *ud)
+{
+    lv_obj_t *b = lv_btn_create(parent);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_bg_color(b, bg, 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_t *l = label(b, t, &lv_font_be_vietnam_18, C_TEXT);
+    lv_obj_center(l);
+    if (cb) {
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
+    }
+    return b;
+}
+
+// Tên tham chiếu theo tài liệu baseband (minh hoạ, KHÔNG khẳng định mọi main đều vậy).
+const char *refName(uint8_t addr)
+{
+    switch (addr) {
+    case 0x50:
+        return "EEPROM";
+    case 0x51:
+        return "PMIC";
+    case 0x52:
+        return "PMK";
+    case 0x53:
+        return "SDR";
+    default:
+        return "";
+    }
+}
+
+const char *stateText(HCCI2CMonitor::State st)
+{
+    switch (st) {
+    case HCCI2CMonitor::State::IDLE:
+        return "Sẵn sàng";
+    case HCCI2CMonitor::State::WAIT_SIGNAL:
+        return "Chờ tín hiệu bus";
+    case HCCI2CMonitor::State::DETECTING:
+        return "Đang nhận vai dây...";
+    case HCCI2CMonitor::State::CAPTURING:
+        return "Đang chụp";
+    case HCCI2CMonitor::State::OVERFLOW:
+        return "TRÀN DMA (mất mẫu)";
+    case HCCI2CMonitor::State::STOPPED:
+        return "Đã dừng";
+    case HCCI2CMonitor::State::ERROR:
+        return "Lỗi";
+    }
+    return "";
+}
+
+void setRunLabel(bool running)
+{
+    if (v.run_lbl) {
+        lv_label_set_text(v.run_lbl, running ? "DỪNG" : "BẮT ĐẦU");
+    }
+    if (v.run_btn) {
+        lv_obj_set_style_bg_color(v.run_btn, running ? C_BAD : lv_color_hex(0x1FA9D6), 0);
+    }
+}
+
+void refresh(void)
+{
+    static HCCI2CMonitor::Snapshot s;  // ~2,3 KB: tránh đặt trên stack của timer UI
+    HCCI2CMonitor::snapshot(s);
+
+    const bool running = HCCI2CMonitor::running();
+    setRunLabel(running);
+
+    // Dòng trạng thái tổng.
+    char h[320];
+    int n = snprintf(h, sizeof(h), "%s", stateText(s.state));
+    if (s.lines_known) {
+        n += snprintf(h + n, sizeof(h) - n, "  ·  SCL = dây %d%s", s.swapped ? 1 : 0, s.swapped ? " (đảo)" : "");
+    }
+    n += snprintf(h + n, sizeof(h) - n, "  ·  %.1f ms  ·  %u giao dịch", s.elapsed_ms / 1000.0f,
+                  (unsigned)s.total_phases);
+    if (s.scl_khz_peak > 1) {
+        n += snprintf(h + n, sizeof(h) - n, "  ·  SCL ~%.0f kHz", s.scl_khz_peak);
+    }
+    if (s.lost || s.lost_chunks) {
+        n += snprintf(h + n, sizeof(h) - n, "  ·  MẤT %u chunk", (unsigned)s.lost_chunks);
+    }
+    lv_label_set_text(v.head, h);
+    lv_obj_set_style_text_color(v.head, s.state == HCCI2CMonitor::State::OVERFLOW ? C_BAD : C_TEXT, 0);
+
+    if (v.status) {
+        lv_label_set_text(v.status, s.msg);
+        lv_obj_set_style_text_color(v.status,
+                                    s.state == HCCI2CMonitor::State::ERROR ? C_BAD
+                                    : running                              ? C_WARN
+                                                                           : C_MUTED,
+                                    0);
+    }
+
+    // Bảng đếm theo địa chỉ.
+    char t[900];
+    int m = 0;
+    if (s.naddr == 0) {
+        m = snprintf(t, sizeof(t), "Chưa gom được giao dịch nào.");
+    } else {
+        for (int i = 0; i < s.naddr; ++i) {
+            const HCCI2CAnalyze::AddrStat &a = s.addr[i];
+            if (m > (int)sizeof(t) - 80) {
+                break;
+            }
+            const char *name = refName(a.addr);
+            m += snprintf(t + m, sizeof(t) - m, "0x%02X %-7s  R:%-4u W:%-4u", a.addr, name, a.reads, a.writes);
+            if (a.addr_nacks) {
+                m += snprintf(t + m, sizeof(t) - m, "  addrNACK:%u", a.addr_nacks);
+            }
+            if (a.data_nacks) {
+                m += snprintf(t + m, sizeof(t) - m, "  dataNACK:%u", a.data_nacks);
+            }
+            m += snprintf(t + m, sizeof(t) - m, "  (%u byte)\n", a.bytes);
+        }
+    }
+    lv_label_set_text(v.addr_tbl, t);
+
+    // Pha gần nhất (mới nhất trên cùng).
+    char r[900];
+    int k = 0;
+    for (int i = 0; i < s.nrecent && k < (int)sizeof(r) - 90; ++i) {
+        const HCCI2CAnalyze::Phase &p = s.recent[i];
+        k += snprintf(r + k, sizeof(r) - k, "0x%02X %s %s", p.addr, p.read ? "R" : "W",
+                      p.addr_ack ? "ACK" : "NACK");
+        const int nd = p.ndata > 6 ? 6 : p.ndata;
+        for (int j = 0; j < nd; ++j) {
+            k += snprintf(r + k, sizeof(r) - k, " %02X%s", p.data[j], p.data_ack[j] ? "" : "!");
+        }
+        if (p.ndata > nd || p.truncated) {
+            k += snprintf(r + k, sizeof(r) - k, " …");
+        }
+        k += snprintf(r + k, sizeof(r) - k, "\n");
+    }
+    if (s.nrecent == 0) {
+        snprintf(r, sizeof(r), "(chưa có)");
+    }
+    lv_label_set_text(v.recent, r);
+}
+
+void onTimer(lv_timer_t *)
+{
+    if (v.root) {
+        refresh();
+    }
+}
+
+void onRun(lv_event_t *)
+{
+    if (HCCI2CMonitor::running()) {
+        HCCI2CMonitor::stop();
+        return;
+    }
+    if (!HCCSpmiMonitor::hwConfirmed()) {
+        return;  // phải xác nhận mạch chuyển mức trước
+    }
+    HCCI2CMonitor::start(RATES[s_rate], true);
+}
+
+void onRate(lv_event_t *e)
+{
+    s_rate = lv_dropdown_get_selected(lv_event_get_target(e));
+}
+
+void onHwConfirm(lv_event_t *)
+{
+    HCCSpmiMonitor::setHwConfirmed(true);
+    if (v.hw_box) {
+        lv_obj_add_flag(v.hw_box, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void onRootDeleted(lv_event_t *)
+{
+    if (HCCI2CMonitor::running()) {
+        HCCI2CMonitor::stop();
+    }
+    if (v.timer) {
+        lv_timer_del(v.timer);
+    }
+    v = View();
+}
+
+lv_obj_t *monoBox(lv_obj_t *parent, int x, int y, int w, int hgt, const char *title)
+{
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_pos(box, x, y);
+    lv_obj_set_size(box, w, hgt);
+    lv_obj_set_style_bg_color(box, C_PANEL, 0);
+    lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(box, 10, 0);
+    lv_obj_set_style_pad_all(box, 10, 0);
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *tt = label(box, title, &lv_font_be_vietnam_16, C_MUTED);
+    lv_obj_set_pos(tt, 0, 0);
+    return box;
+}
+
+}  // namespace
+
+void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
+{
+    if (v.root) {
+        lv_obj_del(v.root);
+    }
+    lv_obj_set_style_bg_color(screen, C_BG, 0);
+    lv_obj_t *root = lv_obj_create(screen);
+    v.root = root;
+    v.rate_sel = s_rate;
+    lv_obj_remove_style_all(root);
+    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(root, onRootDeleted, LV_EVENT_DELETE, nullptr);
+    lv_obj_update_layout(root);
+    lv_coord_t W = lv_obj_get_width(root), H = HCCLayout::usableHeight(root, 520);
+    if (W < 600 || W > 1280) {
+        W = 1024;
+    }
+    if (H < 360 || H > 800) {
+        H = 520;
+    }
+
+    lv_obj_t *t = label(root, "GIÁM SÁT I2C (LIÊN TỤC)", &lv_font_be_vietnam_28, C_TEXT);
+    lv_obj_set_pos(t, 28, 12);
+
+    char pins[128];
+    snprintf(pins, sizeof(pins), "qua mạch chuyển mức  ·  SCL↔SCLK GPIO%d  ·  SDA↔SDATA GPIO%d",
+             HCCRffe::sclkPin(), HCCRffe::sdataPin());
+    lv_obj_t *lp = label(root, pins, &lv_font_be_vietnam_14, C_MUTED);
+    lv_obj_set_pos(lp, 360, 24);
+
+    // Hàng điều khiển.
+    const int y1 = 58;
+    v.rate_dd = lv_dropdown_create(root);
+    lv_dropdown_set_options(v.rate_dd, "20 MHz (nên dùng)\n40 MHz\n80 MHz");
+    lv_dropdown_set_selected(v.rate_dd, s_rate);
+    lv_obj_set_size(v.rate_dd, 220, 48);
+    lv_obj_set_pos(v.rate_dd, 28, y1);
+    lv_obj_set_style_text_font(v.rate_dd, &lv_font_be_vietnam_18, 0);
+    lv_obj_set_style_bg_color(v.rate_dd, C_BTN, 0);
+    lv_obj_set_style_text_color(v.rate_dd, C_TEXT, 0);
+    lv_obj_set_style_border_width(v.rate_dd, 0, 0);
+    lv_obj_add_event_cb(v.rate_dd, onRate, LV_EVENT_VALUE_CHANGED, nullptr);
+
+    v.run_btn = lv_btn_create(root);
+    lv_obj_set_size(v.run_btn, 170, 48);
+    lv_obj_set_pos(v.run_btn, 268, y1);
+    lv_obj_set_style_radius(v.run_btn, 10, 0);
+    lv_obj_set_style_shadow_width(v.run_btn, 0, 0);
+    lv_obj_add_event_cb(v.run_btn, onRun, LV_EVENT_CLICKED, nullptr);
+    v.run_lbl = label(v.run_btn, "BẮT ĐẦU", &lv_font_be_vietnam_18, C_TEXT);
+    lv_obj_center(v.run_lbl);
+    setRunLabel(false);
+
+    v.status = label(root, "Sẵn sàng", &lv_font_be_vietnam_16, C_MUTED);
+    lv_obj_set_width(v.status, W - 28 - 460);
+    lv_label_set_long_mode(v.status, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(v.status, 460, y1 + 6);
+
+    // Dòng trạng thái tổng.
+    v.head = label(root, "", &lv_font_be_vietnam_18, C_TEXT);
+    lv_obj_set_width(v.head, W - 56);
+    lv_label_set_long_mode(v.head, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(v.head, 28, 118);
+
+    // Hai khung: đếm theo địa chỉ (trái) + pha gần nhất (phải).
+    const int by = 150;
+    const int bh = H - by - 150;
+    const int lw = (W - 56 - 20) * 52 / 100;
+    const int rw = (W - 56 - 20) - lw;
+    lv_obj_t *lb = monoBox(root, 28, by, lw, bh, "Theo địa chỉ (R / W / NACK):");
+    v.addr_tbl = label(lb, "", &lv_font_be_vietnam_16, C_TEXT);
+    lv_obj_set_width(v.addr_tbl, lw - 20);
+    lv_label_set_long_mode(v.addr_tbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(v.addr_tbl, 0, 26);
+
+    lv_obj_t *rb = monoBox(root, 28 + lw + 20, by, rw, bh, "Giao dịch gần nhất (mới nhất trên cùng):");
+    v.recent = label(rb, "", &lv_font_be_vietnam_16, C_TEXT);
+    lv_obj_set_width(v.recent, rw - 20);
+    lv_label_set_long_mode(v.recent, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(v.recent, 0, 26);
+
+    // Ghi chú diễn giải (bằng chứng, không kết luận).
+    lv_obj_t *note = label(root,
+                           "Số đếm là BẰNG CHỨNG hành vi để so main tốt ↔ lỗi. Kết luận hỏng IC cần xem thêm "
+                           "ACK/NACK, dữ liệu, thời điểm và đo thực tế. Bật nguồn main SAU khi bấm BẮT ĐẦU để bắt "
+                           "trọn chuỗi khởi tạo.",
+                           &lv_font_be_vietnam_14, C_MUTED);
+    lv_obj_set_width(note, W - 56);
+    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(note, 28, H - 128);
+
+    // Khối xác nhận mạch chuyển mức (nếu chưa xác nhận) - nguồn PARLIO bị khoá tới khi xác nhận.
+    if (!HCCSpmiMonitor::hwConfirmed()) {
+        v.hw_box = lv_obj_create(root);
+        lv_obj_remove_style_all(v.hw_box);
+        lv_obj_set_pos(v.hw_box, 28, by);
+        lv_obj_set_size(v.hw_box, W - 56, bh);
+        lv_obj_set_style_bg_color(v.hw_box, lv_color_hex(0x241A10), 0);
+        lv_obj_set_style_bg_opa(v.hw_box, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(v.hw_box, 10, 0);
+        lv_obj_set_style_pad_all(v.hw_box, 16, 0);
+        lv_obj_t *wl = label(v.hw_box,
+                             "Cần mạch CHUYỂN MỨC MỘT CHIỀU (SN74AXC / LVC1T45, VCCA = VIO main) giữa GPIO P4 "
+                             "3,3 V và bus I2C 1,8 V của main. Mạch BSS138 hai chiều KHÔNG đủ nhanh.\n"
+                             "Tap vào net I2C baseband (BB_EEPROM_I2C_SCL / SDA) theo boardview.",
+                             &lv_font_be_vietnam_16, C_WARN);
+        lv_obj_set_width(wl, W - 56 - 32);
+        lv_label_set_long_mode(wl, LV_LABEL_LONG_WRAP);
+        lv_obj_set_pos(wl, 0, 0);
+        lv_obj_t *ok = button(v.hw_box, "ĐÃ LẮP MẠCH ĐÚNG - CHO PHÉP", 360, 46, C_WARN, onHwConfirm, nullptr);
+        lv_obj_align(ok, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    }
+
+    // Hàng dưới.
+    lv_obj_t *back = button(root, "BACK", 160, 52, C_BTN, back_cb, back_user);
+    lv_obj_set_pos(back, 28, H - 70);
+
+    v.timer = lv_timer_create(onTimer, 150, nullptr);
+    refresh();
+}
+
+}  // namespace HCCI2CMonitorView

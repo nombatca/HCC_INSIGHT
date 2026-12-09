@@ -1,0 +1,375 @@
+#include "HCCI2CMonitor.hpp"
+
+#ifdef ESP_PLATFORM
+
+#include <stdio.h>
+#include <string.h>
+
+#include "HCCSpmiBuffers.hpp"
+#include "HCCSpmiSource.hpp"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "hcc_cores.h"
+
+namespace HCCI2CMonitor {
+
+namespace {
+
+const char *TAG = "HCCI2CMon";
+
+constexpr int kDetectEdges = 400;  // số cạnh cần để chắc chắn chiều dây (SCL đổi mức ~2x SDA)
+
+SemaphoreHandle_t s_lock = nullptr;
+volatile bool s_running = false;
+volatile bool s_stop_req = false;
+HCCSpmiSource::Params s_params;
+Snapshot s_pub;
+HCCSpmiBuffers::RawStore s_dummy_raw;  // nguồn PARLIO trực tiếp không dùng (chỉ file() mới nạp sóng)
+
+inline void lock(void)
+{
+    if (s_lock) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+    }
+}
+inline void unlock(void)
+{
+    if (s_lock) {
+        xSemaphoreGive(s_lock);
+    }
+}
+
+// Engine = Feed: giải mã I2C theo luồng từ nguồn PARLIO.
+class Engine : public HCCSpmiSource::Feed {
+public:
+    void begin(uint32_t hz)
+    {
+        _dec[0].reset();
+        _dec[1].reset();
+        _sel = 0;
+        _lines_known = false;
+        _edges[0] = _edges[1] = 0;
+        _prev = -1;
+        _hz = hz ? hz : 1;
+        _pos = 0;
+        _t0 = esp_timer_get_time();
+        _last_act = _t0;
+        _last_pub = 0;
+        _peak_khz = 0;
+        _last_rises = 0;
+        _last_rise_us = _t0;
+        _lost_chunks = 0;
+        _msg[0] = '\0';
+    }
+
+    void samples(const uint8_t *d, size_t n) override
+    {
+        if (n == 0) {
+            return;
+        }
+        if (_lines_known) {
+            feedSel(d, n);
+        } else {
+            detectAndFeed(d, n);
+        }
+        _pos += (uint64_t)n * 4;
+        afterChunk();
+    }
+
+    void idle(uint64_t n) override
+    {
+        if (_lines_known) {
+            _dec[_sel].idle(n);
+        } else {
+            _dec[0].idle(n);
+            _dec[1].idle(n);
+            _prev = -1;
+        }
+        _pos += n;
+        afterChunk();
+    }
+
+    void lost(uint64_t n) override
+    {
+        ++_lost_chunks;
+        if (_lines_known) {
+            _dec[_sel].lost(n);
+        } else {
+            _dec[0].lost(n);
+            _dec[1].lost(n);
+            _prev = -1;
+        }
+        _pos += n;
+        afterChunk();
+    }
+
+    void packet(const HCCSpmiDecode::Txn &) override {}  // nguồn 2-bit, không có gói giải sẵn
+    HCCSpmiBuffers::RawStore &rawStore() override { return s_dummy_raw; }
+    void setSampleHz(uint32_t hz) override { _hz = hz ? hz : 1; }
+
+    // Nguồn PARLIO có thể tự đoán chiều; nhưng ta tự dò bằng đếm cạnh (ổn định hơn cho I2C) nên bỏ qua gợi ý
+    // auto (o==0). Nếu nguồn ép chiều (o!=0) thì theo nguồn.
+    void setOrientation(int o) override
+    {
+        if (o == 0 || _lines_known) {
+            return;
+        }
+        _sel = (o == 2) ? 1 : 0;
+        _lines_known = true;
+    }
+
+    void setDemo(bool) override {}
+    void setFlags(uint32_t, uint32_t lost_chunks, uint32_t) override { _lost_chunks += lost_chunks; }
+    bool stopRequested() override { return s_stop_req; }
+
+    void message(const char *m) override
+    {
+        snprintf(_msg, sizeof(_msg), "%s", m);
+        publish(true);
+    }
+
+    void finish(void) { publish(true); }
+
+private:
+    // Giải mã 1 chiều đã chốt: SCL = dây (_sel==1 ? 1 : 0).
+    void feedSel(const uint8_t *d, size_t n)
+    {
+        HCCI2CStream::Decoder &dec = _dec[_sel];
+        const int sclw = _sel;  // 0: SCL=dây0 ; 1: SCL=dây1
+        for (size_t i = 0; i < n; ++i) {
+            uint8_t v = d[i];
+            for (int k = 0; k < 4; ++k) {
+                const int s = v & 3;
+                v >>= 2;
+                const int w0 = s & 1, w1 = (s >> 1) & 1;
+                if (sclw == 0) {
+                    dec.sample(w0, w1);
+                } else {
+                    dec.sample(w1, w0);
+                }
+            }
+        }
+    }
+
+    // Chưa chốt chiều: giải mã SONG SONG cả hai chiều (không mất giao dịch đầu) + đếm cạnh để chọn.
+    void detectAndFeed(const uint8_t *d, size_t n)
+    {
+        for (size_t i = 0; i < n; ++i) {
+            uint8_t v = d[i];
+            for (int k = 0; k < 4; ++k) {
+                const int s = v & 3;
+                v >>= 2;
+                const int w0 = s & 1, w1 = (s >> 1) & 1;
+                _dec[0].sample(w0, w1);  // giả định SCL=dây0
+                _dec[1].sample(w1, w0);  // giả định SCL=dây1
+                if (_prev >= 0) {
+                    _edges[0] += (s ^ _prev) & 1;
+                    _edges[1] += ((s ^ _prev) >> 1) & 1;
+                }
+                _prev = s;
+            }
+        }
+        if (_edges[0] + _edges[1] > 0) {
+            _last_act = esp_timer_get_time();
+        }
+        if (_edges[0] + _edges[1] >= kDetectEdges) {
+            _sel = (_edges[1] > _edges[0]) ? 1 : 0;
+            _lines_known = true;
+            ESP_LOGI(TAG, "Nhận vai dây: SCL = dây %d (đổi mức %u / %u)", _sel, (unsigned)_edges[0],
+                     (unsigned)_edges[1]);
+        }
+    }
+
+    void afterChunk(void) { publish(false); }
+
+    void publish(bool force)
+    {
+        const int64_t now = esp_timer_get_time();
+        if (!force && now - _last_pub < 100000) {  // tối đa ~10 lần/giây
+            return;
+        }
+        _last_pub = now;
+
+        const HCCI2CStream::Decoder &dec = _dec[_sel];
+        // Tần số SCL đỉnh (chỉ tham khảo): số cạnh lên / thời gian giữa 2 lần publish.
+        const uint64_t rises = dec.sclRises();
+        const int64_t dt = now - _last_rise_us;
+        if (dt > 0 && rises > _last_rises) {
+            const float khz = (float)((double)(rises - _last_rises) * 1e6 / (double)dt / 1000.0);
+            if (khz > _peak_khz) {
+                _peak_khz = khz;
+            }
+        }
+        _last_rises = rises;
+        _last_rise_us = now;
+
+        lock();
+        Snapshot &p = s_pub;
+        p.running = s_running;
+        p.lines_known = _lines_known;
+        p.swapped = (_sel == 1);
+        p.sample_hz = _hz;
+        p.samples = dec.samples();
+        p.lost = dec.lostSamples();
+        p.lost_chunks = _lost_chunks;
+        p.total_phases = dec.totalPhases();
+        p.elapsed_ms = (uint32_t)((now - _t0) / 1000);
+        p.scl_khz_peak = _peak_khz;
+        if (_msg[0]) {
+            snprintf(p.msg, sizeof(p.msg), "%s", _msg);
+        }
+        if (!_lines_known) {
+            p.state = (_edges[0] + _edges[1] > 0) ? State::DETECTING : State::WAIT_SIGNAL;
+        } else if (_lost_chunks) {
+            p.state = State::OVERFLOW;
+        } else {
+            p.state = (now - _last_act > 1000000) ? State::WAIT_SIGNAL : State::CAPTURING;
+        }
+        // Bộ đếm theo địa chỉ.
+        p.naddr = dec.addrCount();
+        if (p.naddr > HCCI2CStream::kMaxAddr) {
+            p.naddr = HCCI2CStream::kMaxAddr;
+        }
+        for (int i = 0; i < p.naddr; ++i) {
+            p.addr[i] = dec.addrStat(i);
+        }
+        // Pha gần nhất (0 = mới nhất).
+        int nr = dec.recentCount();
+        if (nr > kSnapRecent) {
+            nr = kSnapRecent;
+        }
+        p.nrecent = nr;
+        for (int i = 0; i < nr; ++i) {
+            p.recent[i] = dec.recent(i);
+        }
+        unlock();
+    }
+
+    HCCI2CStream::Decoder _dec[2];
+    int _sel = 0;
+    bool _lines_known = false;
+    uint32_t _edges[2] = {0, 0};
+    int _prev = -1;
+    uint32_t _hz = 1;
+    uint64_t _pos = 0;
+    int64_t _t0 = 0, _last_act = 0, _last_pub = 0, _last_rise_us = 0;
+    uint64_t _last_rises = 0;
+    float _peak_khz = 0;
+    uint32_t _lost_chunks = 0;
+    char _msg[128];
+};
+
+Engine s_eng;
+
+void captureTask(void *)
+{
+    HCCSpmiSource::Source *src = HCCSpmiSource::parlio();
+    char err[200] = "";
+    const bool ok = src->run(s_params, s_eng, err, sizeof(err));
+    s_eng.finish();
+    lock();
+    Snapshot &p = s_pub;
+    p.running = false;
+    if (!ok) {
+        snprintf(p.msg, sizeof(p.msg), "%s", err[0] ? err : "Lỗi nguồn PARLIO");
+        p.state = State::ERROR;
+    } else {
+        if (!p.lines_known && p.total_phases == 0) {
+            snprintf(p.msg, sizeof(p.msg),
+                     "KHÔNG TÍN HIỆU: chưa thấy hoạt động SCL/SDA (dây đo, mạch chuyển mức, main đã cấp nguồn?)");
+            p.state = State::STOPPED;
+        } else {
+            snprintf(p.msg, sizeof(p.msg), "Đã dừng: %u giao dịch, mất %u chunk", (unsigned)p.total_phases,
+                     (unsigned)p.lost_chunks);
+            p.state = p.lost_chunks ? State::OVERFLOW : State::STOPPED;
+        }
+    }
+    unlock();
+    ESP_LOGI(TAG, "Dừng chụp I2C liên tục: %u giao dịch, mất %u chunk", (unsigned)s_pub.total_phases,
+             (unsigned)s_pub.lost_chunks);
+    s_running = false;
+    vTaskDelete(nullptr);
+}
+
+}  // namespace
+
+bool start(uint32_t sample_hz, bool hw_confirmed)
+{
+    if (s_running) {
+        return false;
+    }
+    if (s_lock == nullptr) {
+        s_lock = xSemaphoreCreateMutex();
+        if (s_lock == nullptr) {
+            return false;
+        }
+    }
+    s_params = HCCSpmiSource::Params();
+    s_params.sample_hz = sample_hz ? sample_hz : 20000000;
+    s_params.hw_confirmed = hw_confirmed;
+
+    char why[160] = "";
+    if (!HCCSpmiSource::parlio()->supported(s_params, why, sizeof(why))) {
+        lock();
+        snprintf(s_pub.msg, sizeof(s_pub.msg), "%s", why[0] ? why : "Nguồn PARLIO chưa sẵn sàng");
+        s_pub.state = State::ERROR;
+        s_pub.running = false;
+        unlock();
+        return false;
+    }
+
+    lock();
+    s_pub = Snapshot();
+    s_pub.sample_hz = s_params.sample_hz;
+    s_pub.running = true;
+    s_pub.state = State::WAIT_SIGNAL;
+    snprintf(s_pub.msg, sizeof(s_pub.msg), "Đang chờ tín hiệu bus I2C...");
+    unlock();
+
+    s_eng.begin(s_params.sample_hz);
+    s_stop_req = false;
+    s_running = true;
+    if (xTaskCreatePinnedToCore(captureTask, "hcc_i2c_mon", 8192, nullptr, 6, nullptr, HCC_CORE_WORK) != pdPASS) {
+        s_running = false;
+        lock();
+        snprintf(s_pub.msg, sizeof(s_pub.msg), "Không tạo được task chụp");
+        s_pub.state = State::ERROR;
+        s_pub.running = false;
+        unlock();
+        return false;
+    }
+    return true;
+}
+
+void stop(void)
+{
+    s_stop_req = true;
+}
+
+bool running(void)
+{
+    return s_running;
+}
+
+void snapshot(Snapshot &out)
+{
+    lock();
+    out = s_pub;
+    unlock();
+}
+
+}  // namespace HCCI2CMonitor
+
+#else  // !ESP_PLATFORM (host build: không có phần cứng)
+
+namespace HCCI2CMonitor {
+bool start(uint32_t, bool) { return false; }
+void stop(void) {}
+bool running(void) { return false; }
+void snapshot(Snapshot &out) { out = Snapshot(); }
+}  // namespace HCCI2CMonitor
+
+#endif
