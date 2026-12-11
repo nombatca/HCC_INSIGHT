@@ -24,6 +24,7 @@ void hccMemoryReport(const char *where);
 #include "HCCI2CScopeView.hpp"
 #include "HCCI2CMonitorView.hpp"
 #include "HCCI2CRegView.hpp"
+#include "HCCI2CMapView.hpp"
 #include "HCCLogicView.hpp"
 #include "HCCSpmiView.hpp"
 #include "HCCEepromView.hpp"
@@ -2380,6 +2381,25 @@ void HCCHome::onI2CRegBack(lv_event_t *event)
     }
 }
 
+void HCCHome::onI2CMapClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCI2CMapView::show(app->_screen, onI2CMapBack, app);
+}
+
+void HCCHome::onI2CMapBack(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app != nullptr) {
+        app->showI2C();
+    }
+}
+
 // Gọi từ task chụp sóng (nhân 0): dùng chung bus GPIO4/5 với I2C SCANNER / EEPROM.
 void *HCCHome::i2cBusForScope(void *user)
 {
@@ -3033,7 +3053,7 @@ void HCCHome::showI2C()
     _scan_button = lv_btn_create(_screen);
     lv_obj_set_size(
         _scan_button,
-        180,
+        150,
         60
     );
     lv_obj_align(
@@ -3063,8 +3083,8 @@ void HCCHome::showI2C()
     );
 
     lv_obj_t *scope_button = lv_btn_create(_screen);
-    lv_obj_set_size(scope_button, 180, 60);
-    lv_obj_align(scope_button, LV_ALIGN_TOP_LEFT, 224, 105);
+    lv_obj_set_size(scope_button, 150, 60);
+    lv_obj_align(scope_button, LV_ALIGN_TOP_LEFT, 186, 105);
     lv_obj_set_style_bg_color(scope_button, lv_color_hex(0x7A4FD8), 0);
     lv_obj_add_event_cb(scope_button, onI2CScopeClicked, LV_EVENT_CLICKED, this);
     lv_obj_t *scope_label = lv_label_create(scope_button);
@@ -3073,8 +3093,8 @@ void HCCHome::showI2C()
     lv_obj_set_style_text_font(scope_label, &lv_font_be_vietnam_18, 0);
 
     lv_obj_t *mon_button = lv_btn_create(_screen);
-    lv_obj_set_size(mon_button, 180, 60);
-    lv_obj_align(mon_button, LV_ALIGN_TOP_LEFT, 420, 105);
+    lv_obj_set_size(mon_button, 150, 60);
+    lv_obj_align(mon_button, LV_ALIGN_TOP_LEFT, 344, 105);
     lv_obj_set_style_bg_color(mon_button, lv_color_hex(0x1E7A5A), 0);
     lv_obj_add_event_cb(mon_button, onI2CMonitorClicked, LV_EVENT_CLICKED, this);
     lv_obj_t *mon_label = lv_label_create(mon_button);
@@ -3083,14 +3103,24 @@ void HCCHome::showI2C()
     lv_obj_set_style_text_font(mon_label, &lv_font_be_vietnam_18, 0);
 
     lv_obj_t *reg_button = lv_btn_create(_screen);
-    lv_obj_set_size(reg_button, 180, 60);
-    lv_obj_align(reg_button, LV_ALIGN_TOP_LEFT, 616, 105);
+    lv_obj_set_size(reg_button, 150, 60);
+    lv_obj_align(reg_button, LV_ALIGN_TOP_LEFT, 502, 105);
     lv_obj_set_style_bg_color(reg_button, lv_color_hex(0x7A4FD8), 0);
     lv_obj_add_event_cb(reg_button, onI2CRegClicked, LV_EVENT_CLICKED, this);
     lv_obj_t *reg_label = lv_label_create(reg_button);
     lv_label_set_text(reg_label, "THANH GHI");
     lv_obj_center(reg_label);
     lv_obj_set_style_text_font(reg_label, &lv_font_be_vietnam_18, 0);
+
+    lv_obj_t *map_button = lv_btn_create(_screen);
+    lv_obj_set_size(map_button, 150, 60);
+    lv_obj_align(map_button, LV_ALIGN_TOP_LEFT, 660, 105);
+    lv_obj_set_style_bg_color(map_button, lv_color_hex(0x1E7A5A), 0);
+    lv_obj_add_event_cb(map_button, onI2CMapClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t *map_label = lv_label_create(map_button);
+    lv_label_set_text(map_label, "BẢNG MAP");
+    lv_obj_center(map_label);
+    lv_obj_set_style_text_font(map_label, &lv_font_be_vietnam_18, 0);
 
     _scan_status_label = lv_label_create(_screen);
     lv_label_set_text(
@@ -3100,7 +3130,7 @@ void HCCHome::showI2C()
     lv_obj_align(
         _scan_status_label,
         LV_ALIGN_TOP_LEFT,
-        812,
+        822,
         122
     );
     lv_obj_set_style_text_color(

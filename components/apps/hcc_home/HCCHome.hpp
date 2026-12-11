@@ -100,6 +100,8 @@ private:
     static void onI2CMonitorBack(lv_event_t *event);
     static void onI2CRegClicked(lv_event_t *event);
     static void onI2CRegBack(lv_event_t *event);
+    static void onI2CMapClicked(lv_event_t *event);
+    static void onI2CMapBack(lv_event_t *event);
     static void *i2cBusForScope(void *user);
     static void onBackClicked(lv_event_t *event);
     static void onRecoveryClicked(lv_event_t *event);
