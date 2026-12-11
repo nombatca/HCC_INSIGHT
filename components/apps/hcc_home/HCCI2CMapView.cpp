@@ -333,7 +333,9 @@ void onCompareToggle(lv_event_t *)
 
 void onNewBaseline(lv_event_t *)
 {
-    v.baseline = HCCI2CMapBaseline::Baseline();
+    v.baseline.caps = 0;  // không tạo temp Baseline (~4,6KB) trên stack task LVGL
+    v.baseline.n = 0;
+    v.baseline.name[0] = '\0';
 #ifdef ESP_PLATFORM
     HCCI2CMapBaseline::removeFile();
 #endif

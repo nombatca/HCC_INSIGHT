@@ -339,7 +339,20 @@ bool start(uint32_t sample_hz, bool hw_confirmed)
     }
 
     lock();
-    s_pub = Snapshot();
+    // KHÔNG dùng "s_pub = Snapshot();" vì tạo bản tạm ~9KB trên stack -> tràn stack task LVGL (treo CPU).
+    // Chỉ xoá các bộ đếm cần thiết; mảng sẽ được ghi lại ở publish().
+    s_pub.naddr = 0;
+    s_pub.nreg = 0;
+    s_pub.nmap = 0;
+    s_pub.nrecent = 0;
+    s_pub.samples = 0;
+    s_pub.lost = 0;
+    s_pub.lost_chunks = 0;
+    s_pub.total_phases = 0;
+    s_pub.elapsed_ms = 0;
+    s_pub.scl_khz_peak = 0;
+    s_pub.lines_known = false;
+    s_pub.swapped = false;
     s_pub.sample_hz = s_params.sample_hz;
     s_pub.running = true;
     s_pub.state = State::WAIT_SIGNAL;

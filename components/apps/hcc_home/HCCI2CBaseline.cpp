@@ -214,7 +214,10 @@ bool load(Baseline &out)
     if (f == nullptr) {
         return false;
     }
-    out = Baseline();
+    out.n = 0;  // không dùng "out = Baseline();" (temp lớn -> rủi ro tràn stack task LVGL)
+    out.nreg = 0;
+    out.total_phases = 0;
+    out.name[0] = '\0';
     char line[128];
     bool header = false;
     while (fgets(line, sizeof(line), f) != nullptr) {
