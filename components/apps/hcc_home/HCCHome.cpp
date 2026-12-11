@@ -2349,6 +2349,11 @@ void HCCHome::onI2CMonitorClicked(lv_event_t *event)
     if (app == nullptr || app->_screen == nullptr) {
         return;
     }
+    // GIÁM SÁT dùng PARLIO trên GPIO2/3; giải phóng bus i2c master (SCAN) đang giữ 2/3 để tránh xung đột chân.
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
     app->detachScreenObjects();
     lv_obj_clean(app->_screen);
     HCCI2CMonitorView::show(app->_screen, onI2CMonitorBack, app);
@@ -3031,7 +3036,7 @@ void HCCHome::showI2C()
     lv_obj_t *bus_info = lv_label_create(_screen);
     lv_label_set_text(
         bus_info,
-        "SDA: GPIO 4    SCL: GPIO 5"
+        "SDA: GPIO 3    SCL: GPIO 2"
     );
     lv_obj_align(
         bus_info,
@@ -3332,8 +3337,8 @@ void HCCHome::performScan()
         i2c_master_bus_config_t bus_config = {};
 
         bus_config.i2c_port = I2C_NUM_0;
-        bus_config.sda_io_num = GPIO_NUM_4;
-        bus_config.scl_io_num = GPIO_NUM_5;
+        bus_config.sda_io_num = GPIO_NUM_3;  // cùng chân với XEM SÓNG/GIÁM SÁT (qua mạch chuyển mức)
+        bus_config.scl_io_num = GPIO_NUM_2;  // GPIO4/5 nay là chân DIR của RFFE
         bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
         bus_config.glitch_ignore_cnt = 7;
         bus_config.trans_queue_depth = 0;
@@ -3421,8 +3426,8 @@ i2c_master_bus_handle_t HCCHome::ensureI2CBus()
 
     i2c_master_bus_config_t bus_config = {};
     bus_config.i2c_port = I2C_NUM_0;
-    bus_config.sda_io_num = GPIO_NUM_4;
-    bus_config.scl_io_num = GPIO_NUM_5;
+    bus_config.sda_io_num = GPIO_NUM_3;  // cùng chân với XEM SÓNG/GIÁM SÁT (qua mạch chuyển mức)
+    bus_config.scl_io_num = GPIO_NUM_2;  // GPIO4/5 nay là chân DIR của RFFE
     bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
     bus_config.glitch_ignore_cnt = 7;
     bus_config.trans_queue_depth = 0;
