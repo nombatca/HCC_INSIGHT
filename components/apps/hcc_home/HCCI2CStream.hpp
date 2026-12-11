@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "HCCI2CAnalyze.hpp"
+#include "HCCI2CTxnMap.hpp"
 
 namespace HCCI2CStream {
 
@@ -82,6 +83,12 @@ public:
     int regCount() const { return _nregs; }
     const RegCell &regCell(int i) const { return _regs[i]; }
 
+    // ---- Bảng map giao dịch (ghép W→R) ----
+    void setMapWindow(uint32_t window_samples) { _map.setWindow(window_samples); }
+    int mapCount() const { return _map.count(); }
+    const HCCI2CTxnMap::MapEntry &mapEntry(int i) const { return _map.entry(i); }
+    void flushMap() { _map.flush(); }  // chốt pha ghi treo (gọi khi dừng thu)
+
     // ---- Vòng pha gần nhất (0 = mới nhất) ----
     int recentCount() const { return _rcount; }
     const HCCI2CAnalyze::Phase &recent(int i) const {
@@ -144,6 +151,7 @@ private:
     uint8_t _last_packed = 0x01;  // sentinel không-đồng-mức -> buộc xử lý byte đầu sau reset/idle/lost
     int _prev_scl = -1, _prev_sda = -1;
     bool _in_tx = false, _first = false;
+    bool _pending_restart = false;  // pha kế mở bằng repeated START?
     int _bits = 0;
     uint8_t _byte = 0;
     uint64_t _t = 0;
@@ -169,6 +177,9 @@ private:
     RegCell _regs[kMaxReg];
     int _nregs = 0;
     int16_t _ptr[128];  // -1 = chưa biết
+
+    // Bảng map giao dịch (ghép W→R), nạp khi commitPhase.
+    HCCI2CTxnMap::Mapper _map;
 };
 
 }  // namespace HCCI2CStream

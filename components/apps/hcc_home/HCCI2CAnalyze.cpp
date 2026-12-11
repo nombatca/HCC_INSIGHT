@@ -11,6 +11,7 @@ std::vector<Phase> parse(const std::vector<Event> &ev)
     bool have = false;   // cur đang mở (đã thấy byte địa chỉ)
     int which_ack = 0;   // ACK kế thuộc về: 0 = không, 1 = byte địa chỉ, 2 = byte dữ liệu
     uint8_t pending = 0; // byte dữ liệu đang chờ ACK
+    bool last_restart = false; // START/RESTART gần nhất là repeated START?
 
     auto flush = [&]() {
         if (have) {
@@ -26,10 +27,12 @@ std::vector<Phase> parse(const std::vector<Event> &ev)
             flush();
             cur = Phase();
             which_ack = 0;
+            last_restart = (e.type == Event::Restart);
             break;
         case Event::Stop:
             flush();
             which_ack = 0;
+            last_restart = false;
             break;
         case Event::Byte:
             if (e.addr) {
@@ -39,6 +42,7 @@ std::vector<Phase> parse(const std::vector<Event> &ev)
                 cur.addr = static_cast<uint8_t>(e.value >> 1);
                 cur.read = (e.value & 1) != 0;
                 cur.t_sample = e.i0;
+                cur.restart = last_restart;
                 have = true;
                 which_ack = 1;
             } else if (have) {

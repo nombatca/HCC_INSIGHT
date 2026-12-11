@@ -9,6 +9,7 @@ void Decoder::reset()
 {
     _prev_scl = _prev_sda = -1;
     _in_tx = _first = false;
+    _pending_restart = false;
     _bits = 0;
     _byte = 0;
     _t = 0;
@@ -26,11 +27,13 @@ void Decoder::reset()
     for (int i = 0; i < 128; ++i) {
         _ptr[i] = -1;
     }
+    _map.reset();
 }
 
 void Decoder::startOrRestart()
 {
     commitPhase();
+    _pending_restart = _in_tx;  // đang trong giao dịch -> đây là repeated START
     _cur = Phase();
     _which_ack = 0;
     _in_tx = true;
@@ -44,6 +47,7 @@ void Decoder::stop()
     commitPhase();
     _which_ack = 0;
     _in_tx = false;
+    _pending_restart = false;
 }
 
 void Decoder::onByte(uint8_t val, bool is_addr)
@@ -54,6 +58,7 @@ void Decoder::onByte(uint8_t val, bool is_addr)
         _cur.addr = static_cast<uint8_t>(val >> 1);
         _cur.read = (val & 1) != 0;
         _cur.t_sample = static_cast<int>(_t);
+        _cur.restart = _pending_restart;
         _have = true;
         _which_ack = 1;
     } else if (_have) {
@@ -85,6 +90,7 @@ void Decoder::commitPhase()
     }
     addStat(_cur);
     accumReg(_cur);
+    _map.addPhase(_cur);
     _recent[_rhead] = _cur;
     _rhead = (_rhead + 1) % kRecentPhases;
     if (_rcount < kRecentPhases) {

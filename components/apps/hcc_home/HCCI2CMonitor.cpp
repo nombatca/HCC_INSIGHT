@@ -49,6 +49,10 @@ public:
     {
         _dec[0].reset();
         _dec[1].reset();
+        // Cửa sổ ghép dự kiến W→STOP→R: 300 µs quy ra mẫu theo tần số lấy mẫu.
+        const uint32_t win = (hz ? hz : 20000000) / 1000000 * 300;
+        _dec[0].setMapWindow(win);
+        _dec[1].setMapWindow(win);
         _sel = 0;
         _lines_known = false;
         _edges[0] = _edges[1] = 0;
@@ -132,7 +136,11 @@ public:
         publish(true);
     }
 
-    void finish(void) { publish(true); }
+    void finish(void)
+    {
+        _dec[_sel].flushMap();  // chốt pha ghi treo thành W-only
+        publish(true);
+    }
 
 private:
     // Giải mã 1 chiều đã chốt: SCL = dây (_sel==1 ? 1 : 0). Dùng feedPacked (inline + bỏ-qua byte nghỉ).
@@ -243,6 +251,15 @@ private:
         p.nreg = nrg;
         for (int i = 0; i < nrg; ++i) {
             p.reg[i] = dec.regCell(i);
+        }
+        // Bảng map giao dịch.
+        int nmp = dec.mapCount();
+        if (nmp > kSnapMap) {
+            nmp = kSnapMap;
+        }
+        p.nmap = nmp;
+        for (int i = 0; i < nmp; ++i) {
+            p.map[i] = dec.mapEntry(i);
         }
         unlock();
     }

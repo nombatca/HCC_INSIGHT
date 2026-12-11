@@ -14,11 +14,13 @@
 
 #include "HCCI2CAnalyze.hpp"
 #include "HCCI2CStream.hpp"
+#include "HCCI2CTxnMap.hpp"
 
 namespace HCCI2CMonitor {
 
 constexpr int kSnapRecent = 24;  // số pha gần nhất đưa lên giao diện
 constexpr int kSnapRegs = 128;   // số ô thanh ghi đưa lên giao diện
+constexpr int kSnapMap = 96;     // số dòng bảng map đưa lên giao diện
 
 enum class State { IDLE, WAIT_SIGNAL, DETECTING, CAPTURING, OVERFLOW, STOPPED, ERROR };
 
@@ -44,6 +46,9 @@ struct Snapshot {
 
     int nreg = 0;
     HCCI2CStream::RegCell reg[kSnapRegs];
+
+    int nmap = 0;
+    HCCI2CTxnMap::MapEntry map[kSnapMap];
 };
 
 // Bắt đầu chụp liên tục. hw_confirmed = đã xác nhận mạch chuyển mức (nguồn PARLIO bị khoá nếu false).

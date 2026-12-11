@@ -25,6 +25,7 @@ struct Phase {
     uint8_t addr = 0;             // địa chỉ 7-bit
     bool read = false;            // bit R/W (true = đọc)
     bool addr_ack = false;        // thiết bị ACK byte địa chỉ (false = NACK = không trả lời)
+    bool restart = false;         // pha này mở bằng repeated START (không có STOP trước đó)
     int t_sample = 0;             // mẫu tại byte địa chỉ (timestamp)
     uint8_t data[kMaxData] = {};  // byte dữ liệu
     bool data_ack[kMaxData] = {}; // ACK từng byte dữ liệu

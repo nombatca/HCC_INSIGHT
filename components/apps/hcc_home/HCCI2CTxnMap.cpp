@@ -1,0 +1,170 @@
+#include "HCCI2CTxnMap.hpp"
+
+#include <string.h>
+
+namespace HCCI2CTxnMap {
+
+using HCCI2CAnalyze::Phase;
+
+void Mapper::reset(uint32_t window_samples)
+{
+    _n = 0;
+    _window = window_samples;
+    _have_w = false;
+    _w_addr = 0;
+    _w_n = 0;
+    _w_trunc = false;
+    _w_addr_nack = false;
+    _w_wnack = 0;
+    _w_t = _w_end_t = 0;
+}
+
+MapEntry *Mapper::upsert(uint8_t addr, const uint8_t *wb, uint8_t nwb, bool wtrunc, uint8_t pairing)
+{
+    for (int i = 0; i < _n; ++i) {
+        MapEntry &e = _e[i];
+        if (e.addr == addr && e.nwrite == nwb && memcmp(e.wbytes, wb, nwb) == 0) {
+            return &e;
+        }
+    }
+    if (_n >= kMaxEntries) {
+        return nullptr;
+    }
+    MapEntry &e = _e[_n++];
+    e = MapEntry();
+    e.addr = addr;
+    e.nwrite = nwb;
+    memcpy(e.wbytes, wb, nwb);
+    e.wtrunc = wtrunc;
+    e.pairing = pairing;
+    return &e;
+}
+
+void Mapper::recordRead(MapEntry *e, const Phase &r)
+{
+    if (!e) {
+        return;
+    }
+    e->has_read = true;
+    e->read_len = r.ndata;
+    uint8_t nr = r.ndata;
+    if (nr > kMaxRead) {
+        nr = kMaxRead;
+    }
+    e->nread = nr;
+    memcpy(e->rbytes, r.data, nr);
+    e->rtrunc = r.truncated || r.ndata > kMaxRead;
+    if (!r.addr_ack) {
+        e->addr_nack = true;
+    }
+    // NACK giữa lượt đọc là bất thường; NACK byte CUỐI là master kết thúc bình thường -> bỏ qua byte cuối.
+    // (Không tính vào wnack vì đó là NACK đọc, nhưng vẫn giữ addr_nack ở trên.)
+}
+
+void Mapper::finalizePendingAsWOnly()
+{
+    if (!_have_w) {
+        return;
+    }
+    MapEntry *e = upsert(_w_addr, _w_bytes, _w_n, _w_trunc, P_WONLY);
+    if (e) {
+        if (e->count == 0) {
+            e->first_t = _w_t;
+        }
+        e->count++;
+        e->last_t = _w_t;
+        if (_w_addr_nack) {
+            e->addr_nack = true;
+        }
+        e->wnack = (uint16_t)(e->wnack + _w_wnack);
+        // giữ pairing: nếu entry từng là W+R thì không hạ xuống W-only.
+        if (e->pairing == P_WONLY) {
+            e->pairing = P_WONLY;
+        }
+    }
+    _have_w = false;
+}
+
+void Mapper::addPhase(const Phase &p)
+{
+    if (p.read) {
+        // Có pha ghi treo cùng địa chỉ -> thử ghép.
+        if (_have_w && _w_addr == p.addr) {
+            bool paired = false;
+            uint8_t ptype = P_WR_RESTART;
+            if (p.restart) {
+                paired = true;
+                ptype = P_WR_RESTART;
+            } else if (_window > 0 && (uint32_t)p.t_sample >= _w_end_t &&
+                       (uint32_t)p.t_sample - _w_end_t <= _window) {
+                paired = true;
+                ptype = P_WR_STOP;
+            }
+            if (paired) {
+                MapEntry *e = upsert(_w_addr, _w_bytes, _w_n, _w_trunc, ptype);
+                if (e) {
+                    if (e->count == 0) {
+                        e->first_t = _w_t;
+                    }
+                    e->count++;
+                    e->last_t = (uint32_t)p.t_sample;
+                    e->pairing = ptype;  // ghép chắc/dự kiến ghi đè W-only
+                    if (_w_addr_nack) {
+                        e->addr_nack = true;
+                    }
+                    e->wnack = (uint16_t)(e->wnack + _w_wnack);
+                    recordRead(e, p);
+                }
+                _have_w = false;
+                return;
+            }
+            // Không ghép được: pha ghi thành W-only, pha đọc thành R-only.
+            finalizePendingAsWOnly();
+        } else if (_have_w) {
+            // Pha ghi treo khác địa chỉ -> chốt W-only trước.
+            finalizePendingAsWOnly();
+        }
+        // R-only: khóa = (địa chỉ, không byte ghi).
+        MapEntry *e = upsert(p.addr, nullptr, 0, false, P_RONLY);
+        if (e) {
+            if (e->count == 0) {
+                e->first_t = (uint32_t)p.t_sample;
+            }
+            e->count++;
+            e->last_t = (uint32_t)p.t_sample;
+            if (e->pairing == P_WONLY || e->pairing == P_RONLY) {
+                e->pairing = P_RONLY;
+            }
+            recordRead(e, p);
+        }
+        return;
+    }
+
+    // Pha GHI: chốt pha ghi treo trước đó (nếu có) rồi treo pha này.
+    finalizePendingAsWOnly();
+    _have_w = true;
+    _w_addr = p.addr;
+    uint8_t nw = p.ndata;
+    _w_trunc = p.truncated || p.ndata > kMaxWrite;
+    if (nw > kMaxWrite) {
+        nw = kMaxWrite;
+    }
+    _w_n = nw;
+    memcpy(_w_bytes, p.data, nw);
+    _w_addr_nack = !p.addr_ack;
+    _w_wnack = 0;
+    for (uint8_t i = 0; i < p.ndata; ++i) {
+        if (!p.data_ack[i]) {
+            _w_wnack++;
+        }
+    }
+    _w_t = (uint32_t)p.t_sample;
+    _w_end_t = (uint32_t)p.t_sample;  // xấp xỉ: dùng mẫu byte địa chỉ (đủ cho cửa sổ ghép)
+}
+
+void Mapper::flush()
+{
+    finalizePendingAsWOnly();
+}
+
+}  // namespace HCCI2CTxnMap
