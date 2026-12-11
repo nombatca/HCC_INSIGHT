@@ -24,6 +24,7 @@ void Decoder::reset()
     _rhead = _rcount = 0;
     _last_packed = 0x01;
     _nregs = 0;
+    _reg_last = 0;
     for (int i = 0; i < 128; ++i) {
         _ptr[i] = -1;
     }
@@ -140,14 +141,27 @@ void Decoder::addStat(const Phase &p)
 
 HCCI2CStream::RegCell *Decoder::regSlot(uint8_t addr, uint8_t reg)
 {
+    // Cache: thử ô kế ô vừa dùng (chuỗi auto-increment) rồi chính ô đó trước khi dò tuyến tính.
+    if (_nregs > 0) {
+        const int n1 = _reg_last + 1;
+        if (n1 < _nregs && _regs[n1].addr == addr && _regs[n1].reg == reg) {
+            _reg_last = n1;
+            return &_regs[n1];
+        }
+        if (_reg_last < _nregs && _regs[_reg_last].addr == addr && _regs[_reg_last].reg == reg) {
+            return &_regs[_reg_last];
+        }
+    }
     for (int i = 0; i < _nregs; ++i) {
         if (_regs[i].addr == addr && _regs[i].reg == reg) {
+            _reg_last = i;
             return &_regs[i];
         }
     }
     if (_nregs >= kMaxReg) {
         return nullptr;
     }
+    _reg_last = _nregs;
     RegCell *c = &_regs[_nregs++];
     *c = RegCell();
     c->addr = addr;
@@ -157,12 +171,16 @@ HCCI2CStream::RegCell *Decoder::regSlot(uint8_t addr, uint8_t reg)
 
 void Decoder::accumReg(const HCCI2CAnalyze::Phase &p)
 {
+    // Chỉ theo dõi tối đa kRegTrack byte giá trị đầu mỗi giao dịch: thanh ghi cấu hình thường ngắn; dump dài
+    // không cần tách thành 32 "thanh ghi" (và regSlot dò tuyến tính -> giảm tải luồng thu, tránh tràn DMA).
+    constexpr uint8_t kRegTrack = 8;
     if (!p.read) {
         // Ghi: byte đầu = offset thanh ghi; các byte sau = giá trị (tự tăng offset).
         if (p.ndata >= 1) {
             const uint8_t reg = p.data[0];
             _ptr[p.addr] = reg;
-            for (uint8_t j = 1; j < p.ndata; ++j) {
+            const uint8_t lim = p.ndata < (uint8_t)(1 + kRegTrack) ? p.ndata : (uint8_t)(1 + kRegTrack);
+            for (uint8_t j = 1; j < lim; ++j) {
                 RegCell *c = regSlot(p.addr, static_cast<uint8_t>(reg + (j - 1)));
                 if (c) {
                     c->wval = p.data[j];
@@ -175,7 +193,8 @@ void Decoder::accumReg(const HCCI2CAnalyze::Phase &p)
         // Đọc: dùng con trỏ thanh ghi do pha ghi trước đặt.
         const int16_t base = _ptr[p.addr];
         if (base >= 0) {
-            for (uint8_t j = 0; j < p.ndata; ++j) {
+            const uint8_t lim = p.ndata < kRegTrack ? p.ndata : kRegTrack;
+            for (uint8_t j = 0; j < lim; ++j) {
                 RegCell *c = regSlot(p.addr, static_cast<uint8_t>(base + j));
                 if (c) {
                     c->rval = p.data[j];

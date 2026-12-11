@@ -9,6 +9,7 @@ using HCCI2CAnalyze::Phase;
 void Mapper::reset(uint32_t window_samples)
 {
     _n = 0;
+    _last = -1;
     _window = window_samples;
     _have_w = false;
     _w_addr = 0;
@@ -21,15 +22,22 @@ void Mapper::reset(uint32_t window_samples)
 
 MapEntry *Mapper::upsert(uint8_t addr, const uint8_t *wb, uint8_t nwb, bool wtrunc, uint8_t pairing)
 {
+    // Cache: thử ô vừa dùng trước (giao dịch lặp lại hay gặp) -> O(1) thay vì dò tuyến tính.
+    if (_last >= 0 && _last < _n && _e[_last].addr == addr && _e[_last].nwrite == nwb &&
+        memcmp(_e[_last].wbytes, wb, nwb) == 0) {
+        return &_e[_last];
+    }
     for (int i = 0; i < _n; ++i) {
         MapEntry &e = _e[i];
         if (e.addr == addr && e.nwrite == nwb && memcmp(e.wbytes, wb, nwb) == 0) {
+            _last = i;
             return &e;
         }
     }
     if (_n >= kMaxEntries) {
         return nullptr;
     }
+    _last = _n;
     MapEntry &e = _e[_n++];
     e = MapEntry();
     e.addr = addr;

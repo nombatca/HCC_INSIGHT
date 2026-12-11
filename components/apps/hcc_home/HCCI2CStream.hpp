@@ -176,6 +176,7 @@ private:
     // Bản đồ thanh ghi + con trỏ thanh ghi theo địa chỉ (đặt bởi pha ghi, dùng cho pha đọc).
     RegCell _regs[kMaxReg];
     int _nregs = 0;
+    int _reg_last = 0;  // cache chỉ số ô thanh ghi vừa dùng
     int16_t _ptr[128];  // -1 = chưa biết
 
     // Bảng map giao dịch (ghép W→R), nạp khi commitPhase.

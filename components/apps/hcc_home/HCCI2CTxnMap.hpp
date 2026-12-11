@@ -68,6 +68,7 @@ private:
 
     MapEntry _e[kMaxEntries];
     int _n = 0;
+    int _last = -1;        // cache chỉ số entry vừa dùng
     uint32_t _window = 0;  // cửa sổ ghép dự kiến (mẫu); 0 = không ghép qua STOP
 
     // Pha ghi đang treo chờ ghép với đọc.
