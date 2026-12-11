@@ -391,6 +391,16 @@ void snapshot(Snapshot &out)
     unlock();
 }
 
+Snapshot s_ui;  // bộ đệm Snapshot dùng chung cho mọi màn UI (1 màn hoạt động tại một thời điểm)
+
+Snapshot &uiSnapshot(void)
+{
+    lock();
+    s_ui = s_pub;
+    unlock();
+    return s_ui;
+}
+
 }  // namespace HCCI2CMonitor
 
 #else  // !ESP_PLATFORM (host build: không có phần cứng)
@@ -400,6 +410,8 @@ bool start(uint32_t, bool) { return false; }
 void stop(void) {}
 bool running(void) { return false; }
 void snapshot(Snapshot &out) { out = Snapshot(); }
+static Snapshot s_ui_host;
+Snapshot &uiSnapshot(void) { return s_ui_host; }
 }  // namespace HCCI2CMonitor
 
 #endif

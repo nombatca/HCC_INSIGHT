@@ -43,7 +43,7 @@ struct View {
 View v;
 
 // Snapshot + mảng so chuẩn giữ ở static để handler bấm dòng tra theo chỉ số.
-HCCI2CMonitor::Snapshot s_snap;
+HCCI2CMonitor::Snapshot *g_snap = nullptr;  // trỏ tới bộ đệm UI dùng chung (bỏ 9,4KB static)
 HCCI2CMapBaseline::MapCmpRow s_cmp[HCCI2CMapBaseline::kMaxEntries];
 int s_ncmp = 0;
 
@@ -95,7 +95,7 @@ void hexBytes(char *out, size_t n, const uint8_t *b, int cnt, int maxshow)
 
 uint32_t tToUs(uint32_t t)
 {
-    const uint32_t hz = s_snap.sample_hz ? s_snap.sample_hz : 20000000;
+    const uint32_t hz = (g_snap && g_snap->sample_hz) ? g_snap->sample_hz : 20000000;
     return (uint32_t)((uint64_t)t * 1000000ULL / hz);
 }
 
@@ -187,6 +187,7 @@ void detailForMap(const HCCI2CTxnMap::MapEntry &e, char *out, size_t n)
 
 void onRowClick(lv_event_t *ev)
 {
+    g_snap = &HCCI2CMonitor::uiSnapshot();  // bảo đảm có dữ liệu để tra payload
     const int idx = (int)(intptr_t)lv_event_get_user_data(ev);
     char buf[640];
     if (v.compare_on && v.have_baseline) {
@@ -198,8 +199,8 @@ void onRowClick(lv_event_t *ev)
         hexBytes(wb, sizeof(wb), r.wbytes, r.nwrite, HCCI2CMapBaseline::kMaxWrite);
         // Tìm entry hiện tại (nếu có) để hiện payload.
         char cur[200] = "(không có ở main này)";
-        for (int i = 0; i < s_snap.nmap; ++i) {
-            const HCCI2CTxnMap::MapEntry &e = s_snap.map[i];
+        for (int i = 0; i < g_snap->nmap; ++i) {
+            const HCCI2CTxnMap::MapEntry &e = g_snap->map[i];
             if (e.addr == r.addr && e.nwrite == r.nwrite && memcmp(e.wbytes, r.wbytes, r.nwrite) == 0) {
                 char rb[80] = "";
                 hexBytes(rb, sizeof(rb), e.rbytes, e.nread, HCCI2CTxnMap::kMaxRead);
@@ -216,10 +217,10 @@ void onRowClick(lv_event_t *ev)
                  (unsigned)r.caps, r.base_rlen_min, r.base_rlen_max, cur, r.excluded ? "\n(Dữ liệu bị cắt/tràn - loại khỏi kết luận byte)" : "",
                  r.verdict == HCCI2CMapBaseline::MV_BYTE_CHANGED ? "Byte ổn định bị đổi (xem vị trí tô đỏ)." : "");
     } else {
-        if (idx < 0 || idx >= s_snap.nmap) {
+        if (idx < 0 || idx >= g_snap->nmap) {
             return;
         }
-        detailForMap(s_snap.map[idx], buf, sizeof(buf));
+        detailForMap(g_snap->map[idx], buf, sizeof(buf));
     }
     showDetail(buf);
 }
@@ -243,14 +244,14 @@ void addRow(const char *text, int idx)
 
 void rebuild(void)
 {
-    HCCI2CMonitor::snapshot(s_snap);
+    g_snap = &HCCI2CMonitor::uiSnapshot();
     if (v.list) {
         lv_obj_clean(v.list);
     }
 
     char line[200];
     if (v.compare_on && v.have_baseline) {
-        s_ncmp = HCCI2CMapBaseline::compare(v.baseline, s_snap.map, s_snap.nmap, s_snap.lost_chunks > 0, s_cmp,
+        s_ncmp = HCCI2CMapBaseline::compare(v.baseline, g_snap->map, g_snap->nmap, g_snap->lost_chunks > 0, s_cmp,
                                             HCCI2CMapBaseline::kMaxEntries);
         for (int i = 0; i < s_ncmp; ++i) {
             const HCCI2CMapBaseline::MapCmpRow &r = s_cmp[i];
@@ -265,8 +266,8 @@ void rebuild(void)
             addRow("Chưa có dữ liệu để so.", -1);
         }
     } else {
-        for (int i = 0; i < s_snap.nmap; ++i) {
-            const HCCI2CTxnMap::MapEntry &e = s_snap.map[i];
+        for (int i = 0; i < g_snap->nmap; ++i) {
+            const HCCI2CTxnMap::MapEntry &e = g_snap->map[i];
             char wb[24] = "", rb[40] = "";
             hexBytes(wb, sizeof(wb), e.wbytes, e.nwrite, HCCI2CTxnMap::kMaxWrite);
             hexBytes(rb, sizeof(rb), e.rbytes, e.nread, 5);
@@ -275,15 +276,15 @@ void rebuild(void)
                      wb[0] ? wb : "-", (unsigned)e.count, e.read_len, e.has_read ? rb : "-", tag);
             addRow(line, i);
         }
-        if (s_snap.nmap == 0) {
+        if (g_snap->nmap == 0) {
             addRow("Chưa bắt được giao dịch. Vào GIÁM SÁT, BẮT ĐẦU rồi cấp nguồn main.", -1);
         }
     }
 
     char h[200];
-    snprintf(h, sizeof(h), "%d cặp map  ·  chuẩn: %s (%u lần boot)%s", s_snap.nmap,
+    snprintf(h, sizeof(h), "%d cặp map  ·  chuẩn: %s (%u lần boot)%s", g_snap->nmap,
              v.have_baseline ? v.baseline.name : "chưa có", v.have_baseline ? v.baseline.caps : 0,
-             s_snap.lost_chunks ? "  ·  CẢNH BÁO: phiên bị tràn" : "");
+             g_snap->lost_chunks ? "  ·  CẢNH BÁO: phiên bị tràn" : "");
     lv_label_set_text(v.head, h);
 }
 
@@ -303,12 +304,12 @@ void updateCmpBtn(void)
 
 void onMerge(lv_event_t *)
 {
-    HCCI2CMonitor::snapshot(s_snap);
-    if (s_snap.nmap == 0) {
+    g_snap = &HCCI2CMonitor::uiSnapshot();
+    if (g_snap->nmap == 0) {
         setSticky("Chưa có giao dịch để gộp vào chuẩn.", C_WARN);
         return;
     }
-    HCCI2CMapBaseline::addCapture(v.baseline, s_snap.map, s_snap.nmap);
+    HCCI2CMapBaseline::addCapture(v.baseline, g_snap->map, g_snap->nmap);
     char msg[128] = "";
 #ifdef ESP_PLATFORM
     const bool ok = HCCI2CMapBaseline::save(v.baseline, msg, sizeof(msg));
@@ -348,8 +349,8 @@ void onNewBaseline(lv_event_t *)
 
 void onExport(lv_event_t *)
 {
-    HCCI2CMonitor::snapshot(s_snap);
-    if (s_snap.nmap == 0) {
+    g_snap = &HCCI2CMonitor::uiSnapshot();
+    if (g_snap->nmap == 0) {
         setSticky("Chưa có dữ liệu để xuất.", C_WARN);
         return;
     }
@@ -374,8 +375,8 @@ void onExport(lv_event_t *)
         return;
     }
     fprintf(f, "addr7,pairing,write_hex,count,read_len,read_hex,first_us,last_us,addr_nack,w_nack\n");
-    for (int i = 0; i < s_snap.nmap; ++i) {
-        const HCCI2CTxnMap::MapEntry &e = s_snap.map[i];
+    for (int i = 0; i < g_snap->nmap; ++i) {
+        const HCCI2CTxnMap::MapEntry &e = g_snap->map[i];
         fprintf(f, "0x%02X,%s,", e.addr, pairText(e.pairing));
         for (uint8_t k = 0; k < e.nwrite; ++k) {
             fprintf(f, "%02X", e.wbytes[k]);
@@ -388,7 +389,7 @@ void onExport(lv_event_t *)
     }
     fclose(f);
     char msg[96];
-    snprintf(msg, sizeof(msg), "Đã xuất %d cặp -> %s", s_snap.nmap, path + strlen(BSP_SD_MOUNT_POINT) + 1);
+    snprintf(msg, sizeof(msg), "Đã xuất %d cặp -> %s", g_snap->nmap, path + strlen(BSP_SD_MOUNT_POINT) + 1);
     setSticky(msg, C_OK);
 #else
     setSticky("Xuất CSV (host no-op)", C_OK);

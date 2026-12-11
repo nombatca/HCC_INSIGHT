@@ -63,4 +63,9 @@ bool running(void);
 // Chép snapshot an toàn luồng cho giao diện.
 void snapshot(Snapshot &out);
 
+// Snapshot DÙNG CHUNG cho giao diện: chép s_pub vào 1 bộ đệm tĩnh duy nhất rồi trả tham chiếu. Các màn UI
+// không chạy đồng thời nên dùng chung được -> tiết kiệm ~28KB RAM nội (mỗi Snapshot ~9,4KB). KHÔNG dùng trong
+// task thu. Trả tham chiếu còn hiệu lực tới lần gọi uiSnapshot() kế.
+Snapshot &uiSnapshot(void);
+
 }  // namespace HCCI2CMonitor

@@ -141,8 +141,7 @@ void setRunLabel(bool running)
 
 void refresh(void)
 {
-    static HCCI2CMonitor::Snapshot s;  // ~2,3 KB: tránh đặt trên stack của timer UI
-    HCCI2CMonitor::snapshot(s);
+    HCCI2CMonitor::Snapshot &s = HCCI2CMonitor::uiSnapshot();
 
     const bool running = HCCI2CMonitor::running();
     setRunLabel(running);
@@ -293,8 +292,7 @@ void updateCmpBtn(void)
 
 void onSaveBaseline(lv_event_t *)
 {
-    static HCCI2CMonitor::Snapshot s;
-    HCCI2CMonitor::snapshot(s);
+    HCCI2CMonitor::Snapshot &s = HCCI2CMonitor::uiSnapshot();
     if (s.naddr == 0) {
         if (v.status) {
             lv_label_set_text(v.status, "Chưa có giao dịch để lưu chuẩn.");

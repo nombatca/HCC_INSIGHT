@@ -142,8 +142,7 @@ int collectSorted(const HCCI2CMonitor::Snapshot &s, HCCI2CStream::RegCell *out, 
 
 void refresh(void)
 {
-    static HCCI2CMonitor::Snapshot s;
-    HCCI2CMonitor::snapshot(s);
+    HCCI2CMonitor::Snapshot &s = HCCI2CMonitor::uiSnapshot();
 
     static HCCI2CStream::RegCell cells[HCCI2CMonitor::kSnapRegs];
     const int nc = collectSorted(s, cells, HCCI2CMonitor::kSnapRegs);
