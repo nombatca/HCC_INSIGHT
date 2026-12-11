@@ -3260,7 +3260,7 @@ void HCCHome::onScanClicked(lv_event_t *event)
     if (app->_scan_result_label != nullptr) {
         lv_label_set_text(
             app->_scan_result_label,
-            "Đang nghe bus ~2,5s (thụ động)..."
+            "Đang dò địa chỉ (chủ động)..."
         );
     }
 
@@ -3334,70 +3334,50 @@ void HCCHome::applyScanResult(void *arg)
 } 
 void HCCHome::performScan()
 {
-    // SCAN THỤ ĐỘNG: nghe bus baseband qua mạch chuyển mức (PARLIO, KHÔNG lái bus) rồi liệt kê các địa chỉ có
-    // ACK. Không probe chủ động (qua mạch chuyển mức chiều nhận sẽ timeout, và tranh chấp với master của main).
+    // SCAN CHỦ ĐỘNG: P4 làm master, probe 0x08..0x77 trên GPIO2/3, liệt kê địa chỉ có ACK (như bộ STM32).
+    // YÊU CẦU mạch chuyển mức HAI CHIỀU (BSS138/TXS0102) hoặc nối thẳng 1,8V - để ACK của IC về được P4.
+    // Mạch RFFE MỘT CHIỀU (có DIR) sẽ TIMEOUT vì chặn chiều ACK. Dò thụ động -> dùng GIÁM SÁT.
     _scan_result[0] = '\0';
 
-    // Giải phóng bus i2c master (nếu có) để PARLIO chiếm được GPIO2/3.
-    if (_external_i2c_bus != nullptr) {
-        i2c_del_master_bus(_external_i2c_bus);
-        _external_i2c_bus = nullptr;
-    }
-
-    if (!HCCSpmiMonitor::hwConfirmed()) {
-        snprintf(_scan_status, sizeof(_scan_status), "Cần xác nhận mạch chuyển mức");
-        snprintf(_scan_result, sizeof(_scan_result),
-                 "SCAN thụ động cần mạch CHUYỂN MỨC. Vào GIÁM SÁT bật 'ĐÃ LẮP MẠCH ĐÚNG' một lần, rồi SCAN lại.");
+    i2c_master_bus_handle_t bus = ensureI2CBus();
+    if (bus == nullptr) {
+        snprintf(_scan_status, sizeof(_scan_status), "Không mở được bus I2C");
         return;
     }
 
-    if (!HCCI2CMonitor::start(20000000, true)) {
-        snprintf(_scan_status, sizeof(_scan_status), "Không khởi động được bộ thu");
-        snprintf(_scan_result, sizeof(_scan_result), "PARLIO đang bận (đang GIÁM SÁT / quét RFFE?).");
-        return;
-    }
-
-    // Nghe ~2,5 s.
-    vTaskDelay(pdMS_TO_TICKS(2500));
-    HCCI2CMonitor::stop();
-    for (int i = 0; i < 100 && HCCI2CMonitor::running(); ++i) {
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
-
-    HCCI2CMonitor::Snapshot &s = HCCI2CMonitor::uiSnapshot();  // dùng chung, tránh thêm 9,4KB RAM nội
+    i2c_master_bus_reset(bus);
 
     int found = 0;
     size_t len = 0;
-    for (int i = 0; i < s.naddr; ++i) {
-        const HCCI2CAnalyze::AddrStat &a = s.addr[i];
-        if (a.reads == 0 && a.writes == 0) {
-            continue;  // chỉ liệt kê địa chỉ thực sự có giao dịch (ACK)
+    for (uint16_t addr = 0x08; addr <= 0x77; ++addr) {
+        const esp_err_t pr = i2c_master_probe(bus, addr, 20);
+        if (pr == ESP_OK) {
+            if (len < sizeof(_scan_result)) {
+                len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X",
+                                found == 0 ? "" : (found % 8 == 0 ? "\n" : "   "), addr);
+            }
+            ++found;
+        } else if (pr == ESP_ERR_TIMEOUT) {
+            snprintf(_scan_result, sizeof(_scan_result),
+                     "TIMEOUT tại 0x%02X: SCL/SDA bị giữ mức 0, thiếu kéo lên, HOẶC mạch chuyển mức MỘT CHIỀU "
+                     "(có DIR) chặn chiều ACK.\nActive scan cần mạch HAI CHIỀU (BSS138). Dò thụ động -> GIÁM SÁT.",
+                     addr);
+            snprintf(_scan_status, sizeof(_scan_status), "BUS TIMEOUT (cần mạch 2 chiều?)");
+            return;
+        } else if (pr != ESP_ERR_NOT_FOUND) {
+            snprintf(_scan_result, sizeof(_scan_result), "Lỗi probe 0x%02X: %s", addr, esp_err_to_name(pr));
+            snprintf(_scan_status, sizeof(_scan_status), "Lỗi probe");
+            return;
         }
-        const char *name =
-            a.addr == 0x50 ? "EEPROM" : a.addr == 0x51 ? "PMIC" : a.addr == 0x52 ? "PMK" : a.addr == 0x53 ? "SDR" : "";
-        if (len < sizeof(_scan_result)) {
-            len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X%s%s (R:%u W:%u)",
-                            found == 0 ? "" : "\n", a.addr, name[0] ? " " : "", name, (unsigned)a.reads,
-                            (unsigned)a.writes);
-        }
-        ++found;
     }
 
-    if (!s.lines_known && found == 0) {
+    if (found == 0) {
         snprintf(_scan_result, sizeof(_scan_result),
-                 "Không thấy hoạt động trên bus (dây đo / mạch chuyển mức / main đã cấp nguồn?).");
-        snprintf(_scan_status, sizeof(_scan_status), "Không có tín hiệu");
-    } else if (found == 0) {
-        snprintf(_scan_result, sizeof(_scan_result),
-                 "Có tín hiệu (SCL=dây %d) nhưng chưa gom được địa chỉ.\n"
-                 "Chẩn đoán: START=%u  byte giải mã=%u  giao dịch=%u.\n"
-                 "START=0 -> SCL/SDA lệch pha qua mạch chuyển mức hoặc nhận sai chiều dây.\n"
-                 "START>0 mà byte/giao dịch=0 -> lấy mẫu sai bit (SCL quá nhanh / nhiễu).",
-                 s.swapped ? 1 : 0, (unsigned)s.starts, (unsigned)s.bytes_seen, (unsigned)s.total_phases);
-        snprintf(_scan_status, sizeof(_scan_status), "Có tín hiệu, 0 địa chỉ (START=%u)", (unsigned)s.starts);
+                 "Không có IC nào trả ACK (0x08-0x77).\nKiểm tra: main đã cấp nguồn, que đo, VCCB đúng áp bus, "
+                 "mạch HAI CHIỀU (BSS138).");
+        snprintf(_scan_status, sizeof(_scan_status), "Bus OK - 0 IC");
     } else {
-        snprintf(_scan_status, sizeof(_scan_status), "Nghe thụ động: %d địa chỉ%s", found,
-                 s.lost_chunks ? " (có tràn)" : "");
+        snprintf(_scan_status, sizeof(_scan_status), "Chủ động: tìm thấy %d IC", found);
     }
 }
 
