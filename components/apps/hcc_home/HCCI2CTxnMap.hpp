@@ -18,8 +18,8 @@
 namespace HCCI2CTxnMap {
 
 constexpr int kMaxWrite = 6;     // số byte ghi giữ làm khóa (dài hơn -> cắt + cờ)
-constexpr int kMaxRead = 16;     // số byte đọc gần nhất giữ lại
-constexpr int kMaxEntries = 96;  // số dòng map tối đa
+constexpr int kMaxRead = 32;     // số byte đọc gần nhất giữ lại (đủ cho lượt đọc 32 byte)
+constexpr int kMaxEntries = 72;  // số dòng map tối đa (giảm để bù kMaxRead tăng -> RAM gần như không đổi)
 
 enum Pairing : uint8_t {
     P_WONLY = 0,       // chỉ ghi, không có đọc theo sau
@@ -59,6 +59,7 @@ public:
 
     int count() const { return _n; }
     const MapEntry &entry(int i) const { return _e[i]; }
+    const MapEntry *entries() const { return _e; }
 
 private:
     MapEntry *upsert(uint8_t addr, const uint8_t *wb, uint8_t nwb, bool wtrunc, uint8_t pairing);
@@ -80,5 +81,18 @@ private:
     uint32_t _w_t = 0;       // mẫu byte địa chỉ của pha ghi
     uint32_t _w_end_t = 0;   // mẫu kết thúc (ước lượng) của pha ghi
 };
+
+// So dữ liệu GHI với lần ĐỌC-LẠI sau trên cùng địa chỉ + cùng byte chọn (offset = wbytes[0]).
+struct WRMatch {
+    bool found = false;
+    uint8_t matched = 0;  // số byte khớp
+    uint8_t total = 0;    // số byte đã so (min của dữ liệu ghi và dữ liệu đọc)
+    uint32_t dt = 0;      // |Δ mẫu| giữa pha ghi và pha đọc-lại
+    int write_idx = -1;   // chỉ số pha ghi khớp (mới nhất)
+};
+
+// readback_idx trỏ tới 1 entry ĐỌC-LẠI (có has_read và nwrite>=1 = có byte chọn). Tìm pha GHI gần nhất cùng
+// địa chỉ + cùng wbytes[0] CÓ dữ liệu ghi (nwrite>=2), so dữ liệu ghi [1..] với dữ liệu đọc.
+WRMatch matchReadback(const MapEntry *e, int n, int readback_idx);
 
 }  // namespace HCCI2CTxnMap

@@ -18,7 +18,7 @@
 
 namespace HCCI2CMapBaseline {
 
-constexpr int kMaxEntries = 96;
+constexpr int kMaxEntries = 72;
 constexpr int kMaxWrite = HCCI2CTxnMap::kMaxWrite;
 constexpr int kMaxRead = HCCI2CTxnMap::kMaxRead;
 

@@ -20,7 +20,7 @@ namespace HCCI2CMonitor {
 
 constexpr int kSnapRecent = 24;  // số pha gần nhất đưa lên giao diện
 constexpr int kSnapRegs = 128;   // số ô thanh ghi đưa lên giao diện
-constexpr int kSnapMap = 96;     // số dòng bảng map đưa lên giao diện
+constexpr int kSnapMap = 72;     // số dòng bảng map đưa lên giao diện
 
 enum class State { IDLE, WAIT_SIGNAL, DETECTING, CAPTURING, OVERFLOW, STOPPED, ERROR };
 

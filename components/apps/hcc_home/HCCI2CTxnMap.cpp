@@ -167,4 +167,48 @@ void Mapper::flush()
     finalizePendingAsWOnly();
 }
 
+WRMatch matchReadback(const MapEntry *e, int n, int ri)
+{
+    WRMatch r;
+    if (ri < 0 || ri >= n) {
+        return r;
+    }
+    const MapEntry &rb = e[ri];
+    if (!rb.has_read || rb.nwrite < 1) {
+        return r;  // phải là đọc-lại có byte chọn (offset)
+    }
+    const uint8_t off = rb.wbytes[0];
+    int best = -1;
+    for (int i = 0; i < n; ++i) {
+        if (i == ri) {
+            continue;
+        }
+        const MapEntry &w = e[i];
+        if (w.addr != rb.addr || w.nwrite < 2 || w.wbytes[0] != off) {
+            continue;  // cùng địa chỉ + cùng byte chọn + có dữ liệu ghi sau offset
+        }
+        if (best < 0 || w.last_t > e[best].last_t) {
+            best = i;  // pha ghi mới nhất
+        }
+    }
+    if (best < 0) {
+        return r;
+    }
+    const MapEntry &w = e[best];
+    const uint8_t wdata = (uint8_t)(w.nwrite - 1);  // số byte dữ liệu ghi (sau offset)
+    const uint8_t total = wdata < rb.nread ? wdata : rb.nread;
+    uint8_t m = 0;
+    for (uint8_t k = 0; k < total; ++k) {
+        if (w.wbytes[1 + k] == rb.rbytes[k]) {
+            m++;
+        }
+    }
+    r.found = true;
+    r.matched = m;
+    r.total = total;
+    r.write_idx = best;
+    r.dt = rb.last_t > w.last_t ? rb.last_t - w.last_t : w.last_t - rb.last_t;
+    return r;
+}
+
 }  // namespace HCCI2CTxnMap
