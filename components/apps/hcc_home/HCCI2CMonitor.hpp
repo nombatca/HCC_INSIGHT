@@ -34,6 +34,8 @@ struct Snapshot {
     uint64_t lost = 0;     // mẫu mất (tràn DMA)
     uint32_t lost_chunks = 0;
     uint32_t total_phases = 0;  // tổng giao dịch (pha địa chỉ)
+    uint32_t starts = 0;        // số điều kiện START thấy được (chẩn đoán)
+    uint32_t bytes_seen = 0;    // số byte đã giải mã (chẩn đoán)
     uint32_t elapsed_ms = 0;
     float scl_khz_peak = 0;  // tần số SCL ước lượng lúc hoạt động (chỉ để tham khảo)
     char msg[128] = "";

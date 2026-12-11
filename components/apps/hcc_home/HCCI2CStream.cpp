@@ -15,6 +15,8 @@ void Decoder::reset()
     _t = 0;
     _lost = 0;
     _scl_rises = 0;
+    _starts = 0;
+    _bytes_seen = 0;
     _cur = Phase();
     _have = false;
     _which_ack = 0;
@@ -34,6 +36,7 @@ void Decoder::reset()
 void Decoder::startOrRestart()
 {
     commitPhase();
+    ++_starts;
     _pending_restart = _in_tx;  // đang trong giao dịch -> đây là repeated START
     _cur = Phase();
     _which_ack = 0;
@@ -53,6 +56,7 @@ void Decoder::stop()
 
 void Decoder::onByte(uint8_t val, bool is_addr)
 {
+    ++_bytes_seen;
     if (is_addr) {
         commitPhase();
         _cur = Phase();

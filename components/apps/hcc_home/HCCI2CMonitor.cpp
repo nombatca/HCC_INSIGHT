@@ -214,6 +214,8 @@ private:
         p.lost = dec.lostSamples();
         p.lost_chunks = _lost_chunks;
         p.total_phases = dec.totalPhases();
+        p.starts = dec.startCount();
+        p.bytes_seen = dec.byteCount();
         p.elapsed_ms = (uint32_t)((now - _t0) / 1000);
         p.scl_khz_peak = _peak_khz;
         if (_msg[0]) {

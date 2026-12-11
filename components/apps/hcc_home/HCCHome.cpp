@@ -3389,8 +3389,13 @@ void HCCHome::performScan()
                  "Không thấy hoạt động trên bus (dây đo / mạch chuyển mức / main đã cấp nguồn?).");
         snprintf(_scan_status, sizeof(_scan_status), "Không có tín hiệu");
     } else if (found == 0) {
-        snprintf(_scan_result, sizeof(_scan_result), "Có tín hiệu nhưng chưa gom được địa chỉ hợp lệ.");
-        snprintf(_scan_status, sizeof(_scan_status), "Có tín hiệu, 0 địa chỉ");
+        snprintf(_scan_result, sizeof(_scan_result),
+                 "Có tín hiệu (SCL=dây %d) nhưng chưa gom được địa chỉ.\n"
+                 "Chẩn đoán: START=%u  byte giải mã=%u  giao dịch=%u.\n"
+                 "START=0 -> SCL/SDA lệch pha qua mạch chuyển mức hoặc nhận sai chiều dây.\n"
+                 "START>0 mà byte/giao dịch=0 -> lấy mẫu sai bit (SCL quá nhanh / nhiễu).",
+                 s.swapped ? 1 : 0, (unsigned)s.starts, (unsigned)s.bytes_seen, (unsigned)s.total_phases);
+        snprintf(_scan_status, sizeof(_scan_status), "Có tín hiệu, 0 địa chỉ (START=%u)", (unsigned)s.starts);
     } else {
         snprintf(_scan_status, sizeof(_scan_status), "Nghe thụ động: %d địa chỉ%s", found,
                  s.lost_chunks ? " (có tràn)" : "");

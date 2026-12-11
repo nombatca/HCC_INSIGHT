@@ -78,6 +78,8 @@ public:
     uint64_t lostSamples() const { return _lost; }
     uint64_t samples() const { return _t; }
     uint64_t sclRises() const { return _scl_rises; }  // ước lượng tần số SCL
+    uint32_t startCount() const { return _starts; }   // số điều kiện START/repeated START
+    uint32_t byteCount() const { return _bytes_seen; }  // số byte đã giải mã (địa chỉ + dữ liệu)
 
     // ---- Bản đồ thanh ghi ----
     int regCount() const { return _nregs; }
@@ -157,6 +159,8 @@ private:
     uint64_t _t = 0;
     uint64_t _lost = 0;
     uint64_t _scl_rises = 0;
+    uint32_t _starts = 0;
+    uint32_t _bytes_seen = 0;
 
     // Pha hiện tại
     HCCI2CAnalyze::Phase _cur;
