@@ -3364,8 +3364,7 @@ void HCCHome::performScan()
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 
-    static HCCI2CMonitor::Snapshot s;  // ~9KB: tĩnh, chỉ scanTask dùng
-    HCCI2CMonitor::snapshot(s);
+    HCCI2CMonitor::Snapshot &s = HCCI2CMonitor::uiSnapshot();  // dùng chung, tránh thêm 9,4KB RAM nội
 
     int found = 0;
     size_t len = 0;
