@@ -23,6 +23,8 @@ void hccMemoryReport(const char *where);
 #include "HCCRffeView.hpp"
 #include "HCCI2CScopeView.hpp"
 #include "HCCI2CMonitorView.hpp"
+#include "HCCI2CMonitor.hpp"
+#include "HCCSpmiMonitor.hpp"
 #include "HCCI2CRegView.hpp"
 #include "HCCI2CMapView.hpp"
 #include "HCCLogicView.hpp"
@@ -3258,7 +3260,7 @@ void HCCHome::onScanClicked(lv_event_t *event)
     if (app->_scan_result_label != nullptr) {
         lv_label_set_text(
             app->_scan_result_label,
-            "Scanning I2C bus..."
+            "Đang nghe bus ~2,5s (thụ động)..."
         );
     }
 
@@ -3332,88 +3334,66 @@ void HCCHome::applyScanResult(void *arg)
 } 
 void HCCHome::performScan()
 {
-    i2c_master_bus_handle_t bus = _external_i2c_bus;
-    if (bus == nullptr) {
-        i2c_master_bus_config_t bus_config = {};
-
-        bus_config.i2c_port = I2C_NUM_0;
-        bus_config.sda_io_num = GPIO_NUM_3;  // cùng chân với XEM SÓNG/GIÁM SÁT (qua mạch chuyển mức)
-        bus_config.scl_io_num = GPIO_NUM_2;  // GPIO4/5 nay là chân DIR của RFFE
-        bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
-        bus_config.glitch_ignore_cnt = 7;
-        bus_config.trans_queue_depth = 0;
-        bus_config.flags.enable_internal_pullup = true;
-
-        esp_err_t ret = i2c_new_master_bus(
-            &bus_config,
-            &_external_i2c_bus
-        );
-
-        if (ret != ESP_OK) {
-            snprintf(
-                _scan_status,
-                sizeof(_scan_status),
-                "I2C init: %s",
-                esp_err_to_name(ret)
-            );
-            return;
-        }
-
-        bus = _external_i2c_bus;
-    }
-
-    if (bus == nullptr) {
-        snprintf(
-            _scan_status,
-            sizeof(_scan_status),
-            "I2C bus unavailable"
-        );
-        return;
-    }
-
+    // SCAN THỤ ĐỘNG: nghe bus baseband qua mạch chuyển mức (PARLIO, KHÔNG lái bus) rồi liệt kê các địa chỉ có
+    // ACK. Không probe chủ động (qua mạch chuyển mức chiều nhận sẽ timeout, và tranh chấp với master của main).
     _scan_result[0] = '\0';
 
-    esp_err_t reset_ret = i2c_master_bus_reset(bus);
+    // Giải phóng bus i2c master (nếu có) để PARLIO chiếm được GPIO2/3.
+    if (_external_i2c_bus != nullptr) {
+        i2c_del_master_bus(_external_i2c_bus);
+        _external_i2c_bus = nullptr;
+    }
 
-    if (reset_ret != ESP_OK) {
-        snprintf(
-            _scan_status,
-            sizeof(_scan_status),
-            "I2C reset: %s",
-            esp_err_to_name(reset_ret)
-        );
+    if (!HCCSpmiMonitor::hwConfirmed()) {
+        snprintf(_scan_status, sizeof(_scan_status), "Cần xác nhận mạch chuyển mức");
+        snprintf(_scan_result, sizeof(_scan_result),
+                 "SCAN thụ động cần mạch CHUYỂN MỨC. Vào GIÁM SÁT bật 'ĐÃ LẮP MẠCH ĐÚNG' một lần, rồi SCAN lại.");
         return;
     }
 
-    // Quét toàn dải địa chỉ 7 bit hợp lệ 0x08..0x77 (bỏ địa chỉ dành riêng).
+    if (!HCCI2CMonitor::start(20000000, true)) {
+        snprintf(_scan_status, sizeof(_scan_status), "Không khởi động được bộ thu");
+        snprintf(_scan_result, sizeof(_scan_result), "PARLIO đang bận (đang GIÁM SÁT / quét RFFE?).");
+        return;
+    }
+
+    // Nghe ~2,5 s.
+    vTaskDelay(pdMS_TO_TICKS(2500));
+    HCCI2CMonitor::stop();
+    for (int i = 0; i < 100 && HCCI2CMonitor::running(); ++i) {
+        vTaskDelay(pdMS_TO_TICKS(20));
+    }
+
+    static HCCI2CMonitor::Snapshot s;  // ~9KB: tĩnh, chỉ scanTask dùng
+    HCCI2CMonitor::snapshot(s);
+
     int found = 0;
     size_t len = 0;
-    _scan_result[0] = '\0';
-    for (uint16_t addr = 0x08; addr <= 0x77; ++addr) {
-        const esp_err_t probe_ret = i2c_master_probe(bus, addr, 20);
-        if (probe_ret == ESP_OK) {
-            if (len < sizeof(_scan_result)) {
-                len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X",
-                                found == 0 ? "" : (found % 8 == 0 ? "\n" : "   "), addr);
-            }
-            ++found;
-        } else if (probe_ret == ESP_ERR_TIMEOUT) {
-            snprintf(_scan_result, sizeof(_scan_result),
-                     "TIMEOUT tại 0x%02X: SCL / SDA bị giữ mức 0 hoặc thiếu điện trở kéo lên.\n"
-                     "Bấm XEM SÓNG để xem mức trên dây.", addr);
-            snprintf(_scan_status, sizeof(_scan_status), "I2C BUS TIMEOUT");
-            return;
-        } else if (probe_ret != ESP_ERR_NOT_FOUND) {
-            snprintf(_scan_result, sizeof(_scan_result), "Lỗi probe 0x%02X: %s", addr, esp_err_to_name(probe_ret));
-            snprintf(_scan_status, sizeof(_scan_status), "I2C probe error");
-            return;
+    for (int i = 0; i < s.naddr; ++i) {
+        const HCCI2CAnalyze::AddrStat &a = s.addr[i];
+        if (a.reads == 0 && a.writes == 0) {
+            continue;  // chỉ liệt kê địa chỉ thực sự có giao dịch (ACK)
         }
+        const char *name =
+            a.addr == 0x50 ? "EEPROM" : a.addr == 0x51 ? "PMIC" : a.addr == 0x52 ? "PMK" : a.addr == 0x53 ? "SDR" : "";
+        if (len < sizeof(_scan_result)) {
+            len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X%s%s (R:%u W:%u)",
+                            found == 0 ? "" : "\n", a.addr, name[0] ? " " : "", name, (unsigned)a.reads,
+                            (unsigned)a.writes);
+        }
+        ++found;
     }
-    if (found == 0) {
-        snprintf(_scan_result, sizeof(_scan_result), "Không có thiết bị nào trả ACK (0x08 - 0x77)");
-        snprintf(_scan_status, sizeof(_scan_status), "Bus OK - 0 thiết bị");
+
+    if (!s.lines_known && found == 0) {
+        snprintf(_scan_result, sizeof(_scan_result),
+                 "Không thấy hoạt động trên bus (dây đo / mạch chuyển mức / main đã cấp nguồn?).");
+        snprintf(_scan_status, sizeof(_scan_status), "Không có tín hiệu");
+    } else if (found == 0) {
+        snprintf(_scan_result, sizeof(_scan_result), "Có tín hiệu nhưng chưa gom được địa chỉ hợp lệ.");
+        snprintf(_scan_status, sizeof(_scan_status), "Có tín hiệu, 0 địa chỉ");
     } else {
-        snprintf(_scan_status, sizeof(_scan_status), "Tìm thấy %d thiết bị", found);
+        snprintf(_scan_status, sizeof(_scan_status), "Nghe thụ động: %d địa chỉ%s", found,
+                 s.lost_chunks ? " (có tràn)" : "");
     }
 }
 
