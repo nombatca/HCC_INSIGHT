@@ -148,8 +148,8 @@ void refresh(void)
     const int nc = collectSorted(s, cells, HCCI2CMonitor::kSnapRegs);
 
     char hbuf[160];
-    snprintf(hbuf, sizeof(hbuf), "Địa chỉ 0x%02X %s  ·  %d thanh ghi%s", v.addr, refName(v.addr), nc,
-             v.compare_on && v.have_baseline ? "  ·  SO VỚI CHUẨN" : "");
+    snprintf(hbuf, sizeof(hbuf), "Địa chỉ 0x%02X %s  |  %d thanh ghi%s", v.addr, refName(v.addr), nc,
+             v.compare_on && v.have_baseline ? "  |  SO VỚI CHUẨN" : "");
     lv_label_set_text(v.head, hbuf);
 
     char t[2600];
@@ -178,11 +178,11 @@ void refresh(void)
                 m += snprintf(t + m, sizeof(t) - m, "chuẩn --");
             }
             if (r.in_cur && r.cur.has_w) {
-                m += snprintf(t + m, sizeof(t) - m, " → nay W=%02X", r.cur.wval);
+                m += snprintf(t + m, sizeof(t) - m, " -> nay W=%02X", r.cur.wval);
             } else if (r.in_cur && r.cur.has_r) {
-                m += snprintf(t + m, sizeof(t) - m, " → nay R=%02X", r.cur.rval);
+                m += snprintf(t + m, sizeof(t) - m, " -> nay R=%02X", r.cur.rval);
             } else {
-                m += snprintf(t + m, sizeof(t) - m, " → nay --");
+                m += snprintf(t + m, sizeof(t) - m, " -> nay --");
             }
             m += snprintf(t + m, sizeof(t) - m, "  #%s %s#\n", verdictColor(r.v), HCCI2CBaseline::verdictText(r.v));
         }
@@ -199,12 +199,12 @@ void refresh(void)
                 const HCCI2CStream::RegCell &c = cells[i];
                 m += snprintf(t + m, sizeof(t) - m, "reg %02X  ", c.reg);
                 if (c.has_w) {
-                    m += snprintf(t + m, sizeof(t) - m, "W=%02X ×%u", c.wval, (unsigned)c.wn);
+                    m += snprintf(t + m, sizeof(t) - m, "W=%02X x%u", c.wval, (unsigned)c.wn);
                 } else {
                     m += snprintf(t + m, sizeof(t) - m, "W=--     ");
                 }
                 if (c.has_r) {
-                    m += snprintf(t + m, sizeof(t) - m, "   R=%02X ×%u", c.rval, (unsigned)c.rn);
+                    m += snprintf(t + m, sizeof(t) - m, "   R=%02X x%u", c.rval, (unsigned)c.rn);
                 }
                 m += snprintf(t + m, sizeof(t) - m, "\n");
             }
@@ -270,7 +270,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     lv_obj_t *t = label(root, "THANH GHI I2C", &lv_font_be_vietnam_28, C_TEXT);
     lv_obj_set_pos(t, 28, 12);
-    lv_obj_t *sub = label(root, "reg ← value (byte đầu pha ghi = offset; tự tăng). Dịch ra tên rail/vôn cần map PMIC.",
+    lv_obj_t *sub = label(root, "reg <- value (byte đầu pha ghi = offset; tự tăng). Dịch ra tên rail/vôn cần map PMIC.",
                           &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_pos(sub, 250, 22);
 
@@ -318,7 +318,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_add_event_cb(v.cmp_btn, onCompareToggle, LV_EVENT_CLICKED, nullptr);
     v.cmp_lbl = label(v.cmp_btn, "SO CHUẨN", &lv_font_be_vietnam_18, C_TEXT);
     lv_obj_center(v.cmp_lbl);
-    lv_obj_t *note = label(root, "Đỏ=THIẾU/KHÁC value · Cam=khác · Xanh dương=LẠ · Xanh lá=OK", &lv_font_be_vietnam_14,
+    lv_obj_t *note = label(root, "Đỏ=THIẾU/KHÁC value | Cam=khác | Xanh dương=LẠ | Xanh lá=OK", &lv_font_be_vietnam_14,
                            C_MUTED);
     lv_obj_set_pos(note, 390, H - 56);
 

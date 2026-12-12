@@ -34,7 +34,7 @@ struct View {
     lv_obj_t *cmp_lbl = nullptr;
     lv_obj_t *cmp_btn = nullptr;
     lv_obj_t *modal = nullptr;
-    int mode = 0;  // 0 = thường, 1 = so chuẩn, 2 = so ghi↔đọc-lại
+    int mode = 0;  // 0 = thường, 1 = so chuẩn, 2 = so ghi<->đọc-lại
     bool have_baseline = false;
     uint32_t sticky_until = 0;
     HCCI2CMapBaseline::Baseline baseline;
@@ -189,8 +189,8 @@ void detailForMap(const HCCI2CTxnMap::MapEntry &e, char *out, size_t n)
     snprintf(out, n,
              "Địa chỉ 0x%02X %s\nKiểu ghép: %s\nByte ghi: %s%s\nSố lần thấy: %u\n"
              "Độ dài đọc: %u byte\nDữ liệu đọc gần nhất: %s%s\n"
-             "NACK địa chỉ: %s · NACK byte ghi: %u · NACK cuối lượt đọc = kết thúc bình thường\n"
-             "Xuất hiện đầu: %u µs · gần nhất: %u µs",
+             "NACK địa chỉ: %s | NACK byte ghi: %u | NACK cuối lượt đọc = kết thúc bình thường\n"
+             "Xuất hiện đầu: %u us | gần nhất: %u us",
              e.addr, refName(e.addr), pairText(e.pairing), wb[0] ? wb : "(không)", e.wtrunc ? "(cắt)" : "",
              (unsigned)e.count, e.read_len, e.has_read ? rb : "(không đọc)", e.rtrunc ? " (cắt)" : "",
              e.addr_nack ? "CÓ" : "không", (unsigned)e.wnack, tToUs(e.first_t), tToUs(e.last_t));
@@ -211,7 +211,7 @@ void onRowClick(lv_event_t *ev)
         hexBytes(rb, sizeof(rb), e.rbytes, e.nread, HCCI2CTxnMap::kMaxRead);
         if (!wr.found) {
             snprintf(buf, sizeof(buf),
-                     "SO GHI↔ĐỌC-LẠI\nĐịa chỉ 0x%02X %s · byte chọn %02X\nĐọc-lại %u byte: %s\n"
+                     "SO GHI<->ĐỌC-LẠI\nĐịa chỉ 0x%02X %s | byte chọn %02X\nĐọc-lại %u byte: %s\n"
                      "Không tìm thấy lần GHI có dữ liệu cùng địa chỉ + byte chọn để so.",
                      e.addr, refName(e.addr), e.wbytes[0], e.read_len, rb);
         } else {
@@ -219,8 +219,8 @@ void onRowClick(lv_event_t *ev)
             char wd[100] = "";
             hexBytes(wd, sizeof(wd), w.wbytes + 1, w.nwrite - 1, HCCI2CTxnMap::kMaxWrite);
             snprintf(buf, sizeof(buf),
-                     "SO GHI↔ĐỌC-LẠI\nĐịa chỉ 0x%02X %s · byte chọn %02X\nDữ liệu GHI gần nhất: %s\n"
-                     "Dữ liệu ĐỌC-LẠI: %s\nKhớp: %u/%u byte · Δt %u µs",
+                     "SO GHI<->ĐỌC-LẠI\nĐịa chỉ 0x%02X %s | byte chọn %02X\nDữ liệu GHI gần nhất: %s\n"
+                     "Dữ liệu ĐỌC-LẠI: %s\nKhớp: %u/%u byte | dt %u us",
                      e.addr, refName(e.addr), e.wbytes[0], wd, rb, wr.matched, wr.total, tToUs(wr.dt));
         }
         showDetail(buf);
@@ -245,8 +245,8 @@ void onRowClick(lv_event_t *ev)
             }
         }
         snprintf(buf, sizeof(buf),
-                 "SO CHUẨN\nĐịa chỉ 0x%02X %s · byte ghi %s\nKết luận: %s\n"
-                 "Chuẩn: xuất hiện %u/%u lần boot · độ dài đọc %u..%u\nMain này: %s%s\n"
+                 "SO CHUẨN\nĐịa chỉ 0x%02X %s | byte ghi %s\nKết luận: %s\n"
+                 "Chuẩn: xuất hiện %u/%u lần boot | độ dài đọc %u..%u\nMain này: %s%s\n"
                  "%s",
                  r.addr, refName(r.addr), wb[0] ? wb : "(không)",
                  HCCI2CMapBaseline::verdictText((HCCI2CMapBaseline::MapVerdict)r.verdict), (unsigned)r.seen_in,
@@ -311,18 +311,18 @@ void rebuild(void)
             }
             const HCCI2CTxnMap::WRMatch wr = HCCI2CTxnMap::matchReadback(g_snap->map, g_snap->nmap, i);
             if (!wr.found) {
-                snprintf(line, sizeof(line), "0x%02X %-6s chọn %02X · #B8C5CF không thấy ghi để so#", e.addr,
+                snprintf(line, sizeof(line), "0x%02X %-6s chọn %02X | #B8C5CF không thấy ghi để so#", e.addr,
                          refName(e.addr), e.wbytes[0]);
             } else {
                 const char *col = (wr.matched == wr.total && wr.total > 0) ? "3DDC84" : "F0A04B";
-                snprintf(line, sizeof(line), "0x%02X %-6s chọn %02X · #%s khớp %u/%u# · Δt %uµs", e.addr,
+                snprintf(line, sizeof(line), "0x%02X %-6s chọn %02X | #%s khớp %u/%u# | dt %uus", e.addr,
                          refName(e.addr), e.wbytes[0], col, wr.matched, wr.total, tToUs(wr.dt));
             }
             addRow(line, i);
             ++shown;
         }
         if (shown == 0) {
-            addRow("Không có lượt đọc-lại nào để so ghi↔đọc.", -1);
+            addRow("Không có lượt đọc-lại nào để so ghi<->đọc.", -1);
         }
     } else {
         for (int i = 0; i < g_snap->nmap; ++i) {
@@ -331,7 +331,7 @@ void rebuild(void)
             hexBytes(wb, sizeof(wb), e.wbytes, e.nwrite, HCCI2CTxnMap::kMaxWrite);
             hexBytes(rb, sizeof(rb), e.rbytes, e.nread, 5);
             const char *tag = e.addr_nack ? "#FF5A5A NACK#" : "";
-            snprintf(line, sizeof(line), "0x%02X %-6s ghi %s ×%u · đọc%u: %s %s", e.addr, refName(e.addr),
+            snprintf(line, sizeof(line), "0x%02X %-6s ghi %s x%u | đọc%u: %s %s", e.addr, refName(e.addr),
                      wb[0] ? wb : "-", (unsigned)e.count, e.read_len, e.has_read ? rb : "-", tag);
             addRow(line, i);
         }
@@ -341,9 +341,9 @@ void rebuild(void)
     }
 
     char h[200];
-    snprintf(h, sizeof(h), "%d cặp map  ·  chuẩn: %s (%u lần boot)%s", g_snap->nmap,
+    snprintf(h, sizeof(h), "%d cặp map  |  chuẩn: %s (%u lần boot)%s", g_snap->nmap,
              v.have_baseline ? v.baseline.name : "chưa có", v.have_baseline ? v.baseline.caps : 0,
-             g_snap->lost_chunks ? "  ·  CẢNH BÁO: phiên bị tràn" : "");
+             g_snap->lost_chunks ? "  |  CẢNH BÁO: phiên bị tràn" : "");
     lv_label_set_text(v.head, h);
 }
 

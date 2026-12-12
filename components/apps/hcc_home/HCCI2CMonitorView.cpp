@@ -150,15 +150,15 @@ void refresh(void)
     char h[320];
     int n = snprintf(h, sizeof(h), "%s", stateText(s.state));
     if (s.lines_known) {
-        n += snprintf(h + n, sizeof(h) - n, "  ·  SCL = dây %d%s", s.swapped ? 1 : 0, s.swapped ? " (đảo)" : "");
+        n += snprintf(h + n, sizeof(h) - n, "  |  SCL = dây %d%s", s.swapped ? 1 : 0, s.swapped ? " (đảo)" : "");
     }
-    n += snprintf(h + n, sizeof(h) - n, "  ·  %.1f ms  ·  %u giao dịch", s.elapsed_ms / 1000.0f,
+    n += snprintf(h + n, sizeof(h) - n, "  |  %.1f ms  |  %u giao dịch", s.elapsed_ms / 1000.0f,
                   (unsigned)s.total_phases);
     if (s.scl_khz_peak > 1) {
-        n += snprintf(h + n, sizeof(h) - n, "  ·  SCL ~%.0f kHz", s.scl_khz_peak);
+        n += snprintf(h + n, sizeof(h) - n, "  |  SCL ~%.0f kHz", s.scl_khz_peak);
     }
     if (s.lost || s.lost_chunks) {
-        n += snprintf(h + n, sizeof(h) - n, "  ·  MẤT %u chunk", (unsigned)s.lost_chunks);
+        n += snprintf(h + n, sizeof(h) - n, "  |  MẤT %u chunk", (unsigned)s.lost_chunks);
     }
     lv_label_set_text(v.head, h);
     lv_obj_set_style_text_color(v.head, s.state == HCCI2CMonitor::State::OVERFLOW ? C_BAD : C_TEXT, 0);
@@ -192,12 +192,12 @@ void refresh(void)
                 m += snprintf(t + m, sizeof(t) - m, "chuẩn --");
             }
             if (r.in_cur) {
-                m += snprintf(t + m, sizeof(t) - m, " → nay R%u/W%u", (unsigned)r.cur.reads, (unsigned)r.cur.writes);
+                m += snprintf(t + m, sizeof(t) - m, " -> nay R%u/W%u", (unsigned)r.cur.reads, (unsigned)r.cur.writes);
                 if (r.cur.addr_nacks) {
                     m += snprintf(t + m, sizeof(t) - m, " addrNACK:%u", (unsigned)r.cur.addr_nacks);
                 }
             } else {
-                m += snprintf(t + m, sizeof(t) - m, " → nay --");
+                m += snprintf(t + m, sizeof(t) - m, " -> nay --");
             }
             m += snprintf(t + m, sizeof(t) - m, "  #%s %s#\n", verdictColor(r.v), HCCI2CBaseline::verdictText(r.v));
         }
@@ -242,7 +242,7 @@ void refresh(void)
             k += snprintf(r + k, sizeof(r) - k, " %02X%s", p.data[j], p.data_ack[j] ? "" : "!");
         }
         if (p.ndata > nd || p.truncated) {
-            k += snprintf(r + k, sizeof(r) - k, " …");
+            k += snprintf(r + k, sizeof(r) - k, " ...");
         }
         k += snprintf(r + k, sizeof(r) - k, "\n");
     }
@@ -388,7 +388,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_set_pos(t, 28, 12);
 
     char pins[128];
-    snprintf(pins, sizeof(pins), "qua mạch chuyển mức  ·  SCL↔SCLK GPIO%d  ·  SDA↔SDATA GPIO%d",
+    snprintf(pins, sizeof(pins), "qua mạch chuyển mức  |  SCL<->SCLK GPIO%d  |  SDA<->SDATA GPIO%d",
              HCCRffe::sclkPin(), HCCRffe::sdataPin());
     lv_obj_t *lp = label(root, pins, &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_pos(lp, 360, 24);
@@ -451,7 +451,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     // Ghi chú diễn giải (bằng chứng, không kết luận).
     lv_obj_t *note = label(root,
-                           "Số đếm là BẰNG CHỨNG hành vi để so main tốt ↔ lỗi. Kết luận hỏng IC cần xem thêm "
+                           "Số đếm là BẰNG CHỨNG hành vi để so main tốt <-> lỗi. Kết luận hỏng IC cần xem thêm "
                            "ACK/NACK, dữ liệu, thời điểm và đo thực tế. Bật nguồn main SAU khi bấm BẮT ĐẦU để bắt "
                            "trọn chuỗi khởi tạo.",
                            &lv_font_be_vietnam_14, C_MUTED);
