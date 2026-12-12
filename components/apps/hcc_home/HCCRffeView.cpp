@@ -277,6 +277,7 @@ static void renderMapping(void)
                 }
             }
         }
+        char sub[40];
         if (!rep.scanned) {
             addTile(e.name, "Chưa scan", TILE_IDLE);
         } else if (e.usid == 0) {
@@ -289,10 +290,13 @@ static void renderMapping(void)
             addTile(e.name, "Lỗi đọc", TILE_WARN);
             ++bad;
         } else if ((r->value & r->mask) == (r->expected & r->mask)) {
-            addTile(e.name, "OK", TILE_OK);
+            // Hiện giá trị đọc được ngay trong ô, dưới tên thanh ghi.
+            snprintf(sub, sizeof(sub), "0x%02X  OK", r->value);
+            addTile(e.name, sub, TILE_OK);
             ++ok;
         } else {
-            addTile(e.name, "Sai", TILE_FAIL);
+            snprintf(sub, sizeof(sub), "0x%02X (chuẩn 0x%02X)", r->value, (uint8_t)(e.expected & e.mask));
+            addTile(e.name, sub, TILE_FAIL);
             ++bad;
         }
     }
@@ -1104,7 +1108,7 @@ static void onImageClicked(lv_event_t *)
 static void onTimer(lv_timer_t *)
 {
     viewerPoll();
-    // Hoàn tất dump.
+    // Hoàn tất dump: đổ 256 thanh ghi vào BẢNG dưới USID đang chọn.
     if (s_v.waiting_dump && !HCCRffe::busy() && HCCRffe::dumpSerial() != s_v.dump_seen) {
         s_v.waiting_dump = false;
         s_v.dump_seen = HCCRffe::dumpSerial();
@@ -1114,7 +1118,25 @@ static void onTimer(lv_timer_t *)
         const HCCRffe::DumpResult &d = HCCRffe::dumpResult();
         setStatus(d.message, d.responded ? C_GREEN : C_ORANGE);
         if (d.responded) {
-            showDumpModal(d);
+            // Tìm USID vừa dump trong report, điền toàn bộ 0x00..0xFF vào bảng để hiện dưới tên USID.
+            for (size_t i = 0; i < s_v.report.usids.size(); ++i) {
+                if (s_v.report.usids[i].usid != d.usid) {
+                    continue;
+                }
+                UsidResult &u = s_v.report.usids[i];
+                u.responded = true;
+                u.regs.clear();
+                for (int r = 0; r <= 0xFF; ++r) {
+                    RegResult rr = {};
+                    rr.reg = (uint16_t)r;
+                    rr.read_ok = d.ok[r];
+                    rr.value = d.values[r];
+                    u.regs.push_back(rr);
+                }
+                s_v.sel = (int)i;
+                renderReport();
+                break;
+            }
         }
         return;
     }
