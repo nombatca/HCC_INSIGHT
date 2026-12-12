@@ -24,7 +24,7 @@ const lv_color_t C_BAD = lv_color_hex(0xFF5A5A);
 const lv_color_t C_WARN = lv_color_hex(0xF0A04B);
 const lv_color_t C_BTN = lv_color_hex(0x2A3A48);
 
-const uint32_t RATES[] = {20000000, 40000000, 80000000};
+const uint32_t RATES[] = {10000000, 5000000, 20000000, 40000000, 80000000};
 
 struct View {
     lv_obj_t *root = nullptr;
@@ -396,7 +396,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     // Hàng điều khiển.
     const int y1 = 58;
     v.rate_dd = lv_dropdown_create(root);
-    lv_dropdown_set_options(v.rate_dd, "20 MHz (nên dùng)\n40 MHz\n80 MHz");
+    lv_dropdown_set_options(v.rate_dd, "10 MHz (nên dùng cho I2C)\n5 MHz (bus chậm)\n20 MHz\n40 MHz\n80 MHz");
     lv_dropdown_set_selected(v.rate_dd, s_rate);
     lv_obj_set_size(v.rate_dd, 220, 48);
     lv_obj_set_pos(v.rate_dd, 28, y1);

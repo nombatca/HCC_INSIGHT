@@ -66,7 +66,8 @@ public:
                      "được cho SPMI tốc độ cao. Cần mạch chuyển mức MỘT CHIỀU (vd SN74AXC / LVC1T45, VCCA = VIO của main).");
             return false;
         }
-        if (p.sample_hz != 20000000 && p.sample_hz != 40000000 && p.sample_hz != 80000000) {
+        if (p.sample_hz != 5000000 && p.sample_hz != 10000000 && p.sample_hz != 20000000 &&
+            p.sample_hz != 40000000 && p.sample_hz != 80000000) {
             snprintf(why, n, "Tần số lấy mẫu không hỗ trợ");
             return false;
         }
