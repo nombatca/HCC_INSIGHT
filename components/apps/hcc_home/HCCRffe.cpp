@@ -983,6 +983,91 @@ static void scanTask(void *)
     vTaskDelete(nullptr);
 }
 
+// ==================== Dump toàn bộ thanh ghi 1 USID ====================
+
+static DumpResult s_dump;
+static volatile uint32_t s_dump_serial = 0;
+static uint8_t s_dump_usid = 0;
+
+static void dumpTask(void *)
+{
+    DumpResult d = {};
+    d.usid = s_dump_usid;
+    gpioInit();
+
+    // Tìm USID theo cả hai chiều chân (như scanTask), giữ chiều nào thấy.
+    bool idle_ok = false;
+    const bool first = pinsSwapped();
+    for (int attempt = 0; attempt < 2 && !d.responded; ++attempt) {
+        const bool sw = (attempt == 0) ? first : !first;
+        setOrientation(sw);
+        if (!busIdleLow()) {
+            continue;
+        }
+        idle_ok = true;
+        UsidResult u = {};
+        u.usid = d.usid;
+        if (probeUsid(d.usid, u)) {
+            d.responded = true;
+            d.swapped = pinsSwapped();
+        }
+    }
+    if (!d.responded) {
+        setOrientation(false);
+    }
+
+    if (d.responded) {
+        for (int r = 0; r <= 0xFF; ++r) {
+            uint8_t v = 0;
+            const bool ok = readReg(d.usid, (uint16_t)r, &v);
+            d.values[r] = v;
+            d.ok[r] = ok;
+            d.nok += ok ? 1 : 0;
+            if ((r & 0x1F) == 0x1F) {
+                vTaskDelay(1);  // nhường CPU định kỳ
+            }
+        }
+        snprintf(d.message, sizeof(d.message), "USID 0x%X: đọc tin cậy %d/256 thanh ghi%s", d.usid, d.nok,
+                 d.swapped ? " (dây đảo)" : "");
+    } else if (!idle_ok) {
+        snprintf(d.message, sizeof(d.message),
+                 "SDATA bị kéo lên khi nghỉ ở cả hai chiều - không đọc (pull-up / chạm nguồn)");
+    } else {
+        snprintf(d.message, sizeof(d.message), "USID 0x%X không phản hồi (kiểm nguồn 1,8V, mạch chuyển mức)",
+                 d.usid);
+    }
+    ESP_LOGI(TAG, "%s", d.message);
+
+    s_dump = std::move(d);
+    s_dump_serial = s_dump_serial + 1;
+    s_busy = false;
+    vTaskDelete(nullptr);
+}
+
+bool startDump(uint8_t usid)
+{
+    if (s_busy || !configured()) {
+        return false;
+    }
+    s_dump_usid = usid;
+    s_busy = true;
+    if (xTaskCreatePinnedToCore(dumpTask, "hcc_rffe_dump", 6144, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
+        s_busy = false;
+        return false;
+    }
+    return true;
+}
+
+uint32_t dumpSerial(void)
+{
+    return s_dump_serial;
+}
+
+const DumpResult &dumpResult(void)
+{
+    return s_dump;
+}
+
 bool startScan(const std::vector<RefEntry> &ref)
 {
     if (s_busy || !configured()) {

@@ -83,6 +83,12 @@ struct View {
     Report report;
     int sel = 0;
     std::vector<uint8_t> row_state;
+    // Dump toàn bộ thanh ghi
+    lv_obj_t *dump_btn = nullptr;
+    lv_obj_t *dump_modal = nullptr;
+    bool waiting_dump = false;
+    uint32_t dump_seen = 0;
+    uint8_t dump_usid = 0;
 };
 
 static View s_v;
@@ -596,6 +602,111 @@ static void onScanClicked(lv_event_t *)
     setStatus("Đang scan USID 0x1..0xF...", C_CYAN);
 }
 
+// ==================== Dump toàn bộ thanh ghi 1 USID ====================
+static void onDumpClose(lv_event_t *)
+{
+    if (s_v.dump_modal) {
+        lv_obj_del(s_v.dump_modal);
+        s_v.dump_modal = nullptr;
+    }
+}
+
+static void showDumpModal(const HCCRffe::DumpResult &d)
+{
+    if (s_v.dump_modal) {
+        lv_obj_del(s_v.dump_modal);
+    }
+    s_v.dump_modal = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(s_v.dump_modal);
+    lv_obj_set_size(s_v.dump_modal, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(s_v.dump_modal, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(s_v.dump_modal, LV_OPA_60, 0);
+    lv_obj_clear_flag(s_v.dump_modal, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *panel = lv_obj_create(s_v.dump_modal);
+    lv_obj_set_size(panel, 900, 540);
+    lv_obj_center(panel);
+    lv_obj_set_style_bg_color(panel, C_PANEL, 0);
+    lv_obj_set_style_radius(panel, 12, 0);
+    lv_obj_set_style_pad_all(panel, 14, 0);
+    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    char title[96];
+    snprintf(title, sizeof(title), "DUMP USID 0x%X  -  đọc tin cậy %d/256  (đỏ = parity sai)", d.usid, d.nok);
+    lv_obj_t *tt = makeLabel(panel, title, C_CYAN, &lv_font_be_vietnam_18);
+    lv_obj_set_pos(tt, 0, 0);
+
+    // Lưới 16x16: cột 0x_0..0x_F, hàng 0x0_..0xF_. Giá trị parity sai tô đỏ.
+    static char grid[6000];
+    int m = 0;
+    m += snprintf(grid + m, sizeof(grid) - m, "      ");
+    for (int c = 0; c < 16; ++c) {
+        m += snprintf(grid + m, sizeof(grid) - m, "%X  ", c);
+    }
+    m += snprintf(grid + m, sizeof(grid) - m, "\n");
+    for (int row = 0; row < 16; ++row) {
+        m += snprintf(grid + m, sizeof(grid) - m, "%X0:  ", row);
+        for (int c = 0; c < 16; ++c) {
+            const int r = row * 16 + c;
+            if (d.ok[r]) {
+                m += snprintf(grid + m, sizeof(grid) - m, "%02X ", d.values[r]);
+            } else {
+                m += snprintf(grid + m, sizeof(grid) - m, "#FF5A5F %02X# ", d.values[r]);
+            }
+            if (m > (int)sizeof(grid) - 40) {
+                break;
+            }
+        }
+        m += snprintf(grid + m, sizeof(grid) - m, "\n");
+    }
+
+    lv_obj_t *box = lv_obj_create(panel);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_pos(box, 0, 34);
+    lv_obj_set_size(box, 900 - 28, 540 - 28 - 34 - 64);
+    lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_t *gl = makeLabel(box, grid, C_TEXT, &lv_font_be_vietnam_18);
+    lv_label_set_recolor(gl, true);
+    lv_obj_set_pos(gl, 0, 0);
+
+    lv_obj_t *close = makeButton(s_v.dump_modal, "ĐÓNG", C_BORDER, 160, 52, onDumpClose, nullptr);
+    lv_obj_align(close, LV_ALIGN_BOTTOM_MID, 0, -28);
+}
+
+static void onDumpClicked(lv_event_t *)
+{
+    if (s_v.waiting_dump || s_v.waiting_scan || HCCRffe::busy()) {
+        return;
+    }
+    if (!HCCRffe::configured()) {
+        setStatus(HCCRffe::configError(), C_ORANGE);
+        return;
+    }
+    if (s_v.report.usids.empty() || s_v.sel < 0 || s_v.sel >= (int)s_v.report.usids.size()) {
+        setStatus("Bấm SCAN rồi chọn 1 USID trước khi DUMP", C_ORANGE);
+        return;
+    }
+    const uint8_t usid = s_v.report.usids[s_v.sel].usid;
+    if (usid == 0) {
+        setStatus("USID 0 là broadcast - không dump", C_ORANGE);
+        return;
+    }
+    s_v.dump_usid = usid;
+    s_v.dump_seen = HCCRffe::dumpSerial();
+    if (!HCCRffe::startDump(usid)) {
+        setStatus("Không khởi động được dump", C_RED);
+        return;
+    }
+    s_v.waiting_dump = true;
+    if (s_v.dump_btn) {
+        lv_obj_add_state(s_v.dump_btn, LV_STATE_DISABLED);
+    }
+    char st[48];
+    snprintf(st, sizeof(st), "Đang dump USID 0x%X (0x00..0xFF)...", usid);
+    setStatus(st, C_CYAN);
+}
+
 // ==================== Ảnh testpoint (toàn màn hình) ====================
 // Ảnh trên thẻ: /rffe/img/<MODEL>/*.jpg|png (xem HCCRffeImage.hpp). Lớp phủ đặt trên lv_layer_top() để
 // phủ cả màn hình (che thanh trạng thái); các nút điều khiển nổi trên ảnh.
@@ -993,6 +1104,20 @@ static void onImageClicked(lv_event_t *)
 static void onTimer(lv_timer_t *)
 {
     viewerPoll();
+    // Hoàn tất dump.
+    if (s_v.waiting_dump && !HCCRffe::busy() && HCCRffe::dumpSerial() != s_v.dump_seen) {
+        s_v.waiting_dump = false;
+        s_v.dump_seen = HCCRffe::dumpSerial();
+        if (s_v.dump_btn) {
+            lv_obj_clear_state(s_v.dump_btn, LV_STATE_DISABLED);
+        }
+        const HCCRffe::DumpResult &d = HCCRffe::dumpResult();
+        setStatus(d.message, d.responded ? C_GREEN : C_ORANGE);
+        if (d.responded) {
+            showDumpModal(d);
+        }
+        return;
+    }
     if (!s_v.waiting_scan || HCCRffe::busy() || HCCRffe::reportSerial() == s_v.seen_serial) {
         return;
     }
@@ -1008,6 +1133,10 @@ static void onTimer(lv_timer_t *)
 static void onRootDeleted(lv_event_t *)
 {
     viewerClose();  // lớp phủ ảnh nằm trên lv_layer_top, phải xóa riêng
+    if (s_v.dump_modal) {
+        lv_obj_del(s_v.dump_modal);  // modal dump cũng ở lv_layer_top
+        s_v.dump_modal = nullptr;
+    }
     if (s_v.timer) {
         lv_timer_del(s_v.timer);
     }
@@ -1140,19 +1269,23 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user_data)
     lv_label_set_long_mode(s_v.empty, LV_LABEL_LONG_WRAP);
     lv_obj_align(s_v.empty, LV_ALIGN_TOP_LEFT, 8, 110);
 
-    /* SCAN / BACK */
-    lv_obj_t *back = makeButton(root, "BACK", C_BORDER, 140, 48, back_cb, back_user_data);
+    /* SCAN / DUMP / BACK */
+    lv_obj_t *back = makeButton(root, "BACK", C_BORDER, 120, 48, back_cb, back_user_data);
     lv_obj_align(back, LV_ALIGN_BOTTOM_LEFT, 28, -22);
-    s_v.scan_btn = makeButton(root, "SCAN", lv_color_hex(0x1E88E5), 180, 48, onScanClicked, nullptr);
-    lv_obj_align(s_v.scan_btn, LV_ALIGN_BOTTOM_LEFT, 184, -22);
+    s_v.scan_btn = makeButton(root, "SCAN", lv_color_hex(0x1E88E5), 150, 48, onScanClicked, nullptr);
+    lv_obj_align(s_v.scan_btn, LV_ALIGN_BOTTOM_LEFT, 154, -22);
     lv_obj_set_style_bg_color(s_v.scan_btn, C_GREY, LV_STATE_DISABLED);
 
-    lv_obj_t *img_btn = makeButton(root, "ẢNH TESTPOINT", lv_color_hex(0x6A4BC4), 210, 48, onImageClicked, nullptr);
-    lv_obj_align(img_btn, LV_ALIGN_BOTTOM_LEFT, 380, -22);
+    s_v.dump_btn = makeButton(root, "DUMP REG", lv_color_hex(0x1E7A5A), 150, 48, onDumpClicked, nullptr);
+    lv_obj_align(s_v.dump_btn, LV_ALIGN_BOTTOM_LEFT, 310, -22);
+    lv_obj_set_style_bg_color(s_v.dump_btn, C_GREY, LV_STATE_DISABLED);
+
+    lv_obj_t *img_btn = makeButton(root, "ẢNH TP", lv_color_hex(0x6A4BC4), 150, 48, onImageClicked, nullptr);
+    lv_obj_align(img_btn, LV_ALIGN_BOTTOM_LEFT, 466, -22);
 
     s_v.status = makeLabel(root, "Sẵn sàng", C_CYAN, &lv_font_be_vietnam_16);
-    lv_obj_align(s_v.status, LV_ALIGN_BOTTOM_LEFT, 608, -36);
-    lv_obj_set_width(s_v.status, 400);
+    lv_obj_align(s_v.status, LV_ALIGN_BOTTOM_LEFT, 628, -36);
+    lv_obj_set_width(s_v.status, 380);
     lv_label_set_long_mode(s_v.status, LV_LABEL_LONG_DOT);
 
     populateModels();
