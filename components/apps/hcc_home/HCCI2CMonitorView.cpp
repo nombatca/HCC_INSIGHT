@@ -355,8 +355,8 @@ void onHwConfirm(lv_event_t *)
 // SCL ở băng trên (vàng), SDA ở băng dưới (xanh). Mức logic 1 ở trên, 0 ở dưới.
 
 // Toạ độ (so với vùng trong của hộp đồ thị, đã trừ padding).
-const int WAVE_SCL_HI = 4, WAVE_SCL_LO = 38;
-const int WAVE_SDA_HI = 44, WAVE_SDA_LO = 78;
+const int WAVE_SCL_HI = 4, WAVE_SCL_LO = 32;
+const int WAVE_SDA_HI = 38, WAVE_SDA_LO = 66;
 
 void waveRefresh(void)
 {
@@ -520,31 +520,35 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
         H = 520;
     }
 
+    const int M = 24;          // lề trái/phải
+    const int CW = W - 2 * M;  // bề ngang vùng nội dung
+
     lv_obj_t *t = label(root, "GIÁM SÁT I2C (LIÊN TỤC)", &lv_font_be_vietnam_28, C_TEXT);
-    lv_obj_set_pos(t, 28, 12);
+    lv_obj_set_pos(t, M, 10);
 
     char pins[128];
-    snprintf(pins, sizeof(pins), "qua mạch chuyển mức  |  SCL<->SCLK GPIO%d  |  SDA<->SDATA GPIO%d",
+    snprintf(pins, sizeof(pins), "Qua mạch chuyển mức  -  SCL <-> SCLK GPIO%d  -  SDA <-> SDATA GPIO%d",
              HCCRffe::sclkPin(), HCCRffe::sdataPin());
     lv_obj_t *lp = label(root, pins, &lv_font_be_vietnam_14, C_MUTED);
-    lv_obj_set_pos(lp, 28, 46);  // dòng riêng, không để tiêu đề font 28 đè lên
+    lv_obj_set_pos(lp, M, 50);
 
-    // Hàng điều khiển.
-    const int y1 = 70;
+    // Hàng điều khiển: dropdown + nút chạy + trạng thái (căn thẳng, cùng chiều cao).
+    const int cy = 84, ch = 46;
     v.rate_dd = lv_dropdown_create(root);
-    lv_dropdown_set_options(v.rate_dd, "10 MHz (nên dùng cho I2C)\n5 MHz (bus chậm)\n20 MHz\n40 MHz\n80 MHz");
+    lv_dropdown_set_options(v.rate_dd, "10 MHz (I2C)\n5 MHz\n20 MHz\n40 MHz\n80 MHz");
     lv_dropdown_set_selected(v.rate_dd, s_rate);
-    lv_obj_set_size(v.rate_dd, 220, 48);
-    lv_obj_set_pos(v.rate_dd, 28, y1);
+    lv_obj_set_size(v.rate_dd, 200, ch);
+    lv_obj_set_pos(v.rate_dd, M, cy);
     lv_obj_set_style_text_font(v.rate_dd, &lv_font_be_vietnam_18, 0);
     lv_obj_set_style_bg_color(v.rate_dd, C_BTN, 0);
     lv_obj_set_style_text_color(v.rate_dd, C_TEXT, 0);
     lv_obj_set_style_border_width(v.rate_dd, 0, 0);
     lv_obj_add_event_cb(v.rate_dd, onRate, LV_EVENT_VALUE_CHANGED, nullptr);
 
+    const int run_x = M + 200 + 14;
     v.run_btn = lv_btn_create(root);
-    lv_obj_set_size(v.run_btn, 170, 48);
-    lv_obj_set_pos(v.run_btn, 268, y1);
+    lv_obj_set_size(v.run_btn, 150, ch);
+    lv_obj_set_pos(v.run_btn, run_x, cy);
     lv_obj_set_style_radius(v.run_btn, 10, 0);
     lv_obj_set_style_shadow_width(v.run_btn, 0, 0);
     lv_obj_add_event_cb(v.run_btn, onRun, LV_EVENT_CLICKED, nullptr);
@@ -552,36 +556,37 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_center(v.run_lbl);
     setRunLabel(false);
 
+    const int st_x = run_x + 150 + 18;
     v.status = label(root, "Sẵn sàng", &lv_font_be_vietnam_16, C_MUTED);
-    lv_obj_set_width(v.status, W - 28 - 460);
-    lv_label_set_long_mode(v.status, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(v.status, 460, y1 + 6);
+    lv_obj_set_width(v.status, W - M - st_x);
+    lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(v.status, st_x, cy + (ch - 20) / 2);
 
     // Dòng trạng thái tổng.
     v.head = label(root, "", &lv_font_be_vietnam_18, C_TEXT);
-    lv_obj_set_width(v.head, W - 56);
+    lv_obj_set_width(v.head, CW);
     lv_label_set_long_mode(v.head, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(v.head, 28, 124);
+    lv_obj_set_pos(v.head, M, cy + ch + 14);
 
     // Khung đồ thị SCL/SDA (nhúng, full chiều ngang).
-    const int wy = 150;
-    const int wh = 140;
-    waveBuild(root, 28, wy, W - 56, wh);
+    const int wy = cy + ch + 46;
+    const int wh = 126;
+    waveBuild(root, M, wy, CW, wh);
 
-    // Khung đếm theo địa chỉ (full chiều ngang).
-    const int by = wy + wh + 8;
-    const int bh = (H - 94) - by;
-    const int lw = W - 56;
-    lv_obj_t *lb = monoBox(root, 28, by, lw, bh, "");
+    // Khung đếm theo địa chỉ (full chiều ngang, lấp phần còn lại).
+    const int foot_h = 104;  // chừa cho ghi chú + hàng nút
+    const int by = wy + wh + 12;
+    const int bh = (H - foot_h) - by;
+    lv_obj_t *lb = monoBox(root, M, by, CW, bh, "");
     v.lbox_title = label(lb, "Theo địa chỉ (R / W / NACK):", &lv_font_be_vietnam_16, C_MUTED);
-    lv_obj_set_width(v.lbox_title, lw - 20);
-    lv_label_set_long_mode(v.lbox_title, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(v.lbox_title, CW - 20);
+    lv_label_set_long_mode(v.lbox_title, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(v.lbox_title, 0, 0);
     v.addr_tbl = label(lb, "", &lv_font_be_vietnam_16, C_TEXT);
-    lv_obj_set_width(v.addr_tbl, lw - 20);
+    lv_obj_set_width(v.addr_tbl, CW - 20);
     lv_label_set_long_mode(v.addr_tbl, LV_LABEL_LONG_WRAP);
     lv_label_set_recolor(v.addr_tbl, true);  // tô màu verdict khi so chuẩn (#RRGGBB ...#)
-    lv_obj_set_pos(v.addr_tbl, 0, 44);
+    lv_obj_set_pos(v.addr_tbl, 0, 30);
     v.recent = nullptr;  // đã bỏ khung "Giao dịch gần nhất"
 
     // Ghi chú diễn giải (bằng chứng, không kết luận) - 1 dòng cho gọn.
@@ -589,17 +594,17 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
                            "Số đếm là BẰNG CHỨNG hành vi (so main tốt <-> lỗi). Bật nguồn main SAU khi bấm BẮT ĐẦU "
                            "để bắt trọn chuỗi khởi tạo.",
                            &lv_font_be_vietnam_14, C_MUTED);
-    lv_obj_set_width(note, W - 56);
+    lv_obj_set_width(note, CW);
     lv_label_set_long_mode(note, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(note, 28, H - 90);
+    lv_obj_set_pos(note, M, H - 96);
 
     // Khối xác nhận mạch chuyển mức (nếu chưa xác nhận) - nguồn PARLIO bị khoá tới khi xác nhận.
-    // Phủ cả vùng đồ thị + hai khung dữ liệu.
+    // Phủ cả vùng đồ thị + khung dữ liệu.
     if (!HCCSpmiMonitor::hwConfirmed()) {
         v.hw_box = lv_obj_create(root);
         lv_obj_remove_style_all(v.hw_box);
-        lv_obj_set_pos(v.hw_box, 28, wy);
-        lv_obj_set_size(v.hw_box, W - 56, (by + bh) - wy);
+        lv_obj_set_pos(v.hw_box, M, wy);
+        lv_obj_set_size(v.hw_box, CW, (by + bh) - wy);
         lv_obj_set_style_bg_color(v.hw_box, lv_color_hex(0x241A10), 0);
         lv_obj_set_style_bg_opa(v.hw_box, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(v.hw_box, 10, 0);
@@ -609,21 +614,22 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
                              "3,3 V và bus I2C 1,8 V của main. Mạch BSS138 hai chiều KHÔNG đủ nhanh.\n"
                              "Tap vào net I2C baseband (BB_EEPROM_I2C_SCL / SDA) theo boardview.",
                              &lv_font_be_vietnam_16, C_WARN);
-        lv_obj_set_width(wl, W - 56 - 32);
+        lv_obj_set_width(wl, CW - 32);
         lv_label_set_long_mode(wl, LV_LABEL_LONG_WRAP);
         lv_obj_set_pos(wl, 0, 0);
         lv_obj_t *ok = button(v.hw_box, "ĐÃ LẮP MẠCH ĐÚNG - CHO PHÉP", 360, 46, C_WARN, onHwConfirm, nullptr);
         lv_obj_align(ok, LV_ALIGN_BOTTOM_LEFT, 0, 0);
     }
 
-    // Hàng dưới.
-    lv_obj_t *back = button(root, "BACK", 150, 52, C_BTN, back_cb, back_user);
-    lv_obj_set_pos(back, 28, H - 70);
-    v.save_btn = button(root, "LƯU CHUẨN", 180, 52, lv_color_hex(0x1E7A5A), onSaveBaseline, nullptr);
-    lv_obj_set_pos(v.save_btn, 194, H - 70);
+    // Hàng nút dưới (căn đều).
+    const int fy = H - 64, fh = 48, gap = 14;
+    lv_obj_t *back = button(root, "BACK", 140, fh, C_BTN, back_cb, back_user);
+    lv_obj_set_pos(back, M, fy);
+    v.save_btn = button(root, "LƯU CHUẨN", 170, fh, lv_color_hex(0x1E7A5A), onSaveBaseline, nullptr);
+    lv_obj_set_pos(v.save_btn, M + 140 + gap, fy);
     v.cmp_btn = lv_btn_create(root);
-    lv_obj_set_size(v.cmp_btn, 180, 52);
-    lv_obj_set_pos(v.cmp_btn, 390, H - 70);
+    lv_obj_set_size(v.cmp_btn, 170, fh);
+    lv_obj_set_pos(v.cmp_btn, M + 140 + gap + 170 + gap, fy);
     lv_obj_set_style_bg_color(v.cmp_btn, lv_color_hex(0x7A4FD8), 0);
     lv_obj_set_style_radius(v.cmp_btn, 10, 0);
     lv_obj_set_style_shadow_width(v.cmp_btn, 0, 0);
