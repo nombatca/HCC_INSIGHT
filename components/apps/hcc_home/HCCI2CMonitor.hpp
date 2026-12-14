@@ -22,6 +22,10 @@ constexpr int kSnapRecent = 24;  // số pha gần nhất đưa lên giao diện
 constexpr int kSnapRegs = 128;   // số ô thanh ghi đưa lên giao diện
 constexpr int kSnapMap = 72;     // số dòng bảng map đưa lên giao diện
 
+// Cửa sổ mẫu thô gần nhất để vẽ đồ thị SCL/SDA. 2048 byte = 8192 mẫu 2-bit
+// (~410 µs @20 MHz, ~820 µs @10 MHz) - đủ thấy START + vài byte ở 100..400 kHz.
+constexpr int kWaveBytes = 2048;
+
 enum class State { IDLE, WAIT_SIGNAL, DETECTING, CAPTURING, OVERFLOW, STOPPED, ERROR };
 
 struct Snapshot {
@@ -69,5 +73,10 @@ void snapshot(Snapshot &out);
 // không chạy đồng thời nên dùng chung được -> tiết kiệm ~28KB RAM nội (mỗi Snapshot ~9,4KB). KHÔNG dùng trong
 // task thu. Trả tham chiếu còn hiệu lực tới lần gọi uiSnapshot() kế.
 Snapshot &uiSnapshot(void);
+
+// Chép cửa sổ mẫu thô gần nhất (để vẽ đồ thị SCL/SDA). out chứa được ít nhất kWaveBytes byte.
+// Byte xếp theo thời gian (cũ -> mới); mỗi byte = 4 mẫu, mỗi mẫu 2 bit (bit0 = dây 0, bit1 = dây 1).
+// swapped = true khi SCL nằm ở dây 1. known = đã nhận vai dây. hz = tần số lấy mẫu. Trả số byte chép được.
+int waveSnapshot(uint8_t *out, int cap, bool &swapped, bool &known, uint32_t &hz);
 
 }  // namespace HCCI2CMonitor

@@ -1,6 +1,7 @@
 #include "HCCI2CMonitorView.hpp"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "HCCI2CBaseline.hpp"
@@ -41,6 +42,14 @@ struct View {
     lv_obj_t *cmp_lbl = nullptr;
     lv_obj_t *lbox_title = nullptr;
     lv_timer_t *timer = nullptr;
+    // Khung đồ thị SCL/SDA nhúng trong màn hình
+    lv_obj_t *wave_scl = nullptr;
+    lv_obj_t *wave_sda = nullptr;
+    lv_obj_t *wave_info = nullptr;
+    lv_point_t *wave_scl_pts = nullptr;
+    lv_point_t *wave_sda_pts = nullptr;
+    uint8_t *wave_buf = nullptr;
+    int wave_cols = 0;
     int rate_sel = 0;
     bool compare_on = false;
     bool have_baseline = false;
@@ -50,6 +59,10 @@ struct View {
 
 View v;
 int s_rate = 0;  // nhớ giữa các lần mở
+
+// Khai báo trước (định nghĩa ở dưới).
+void waveRefresh(void);
+lv_obj_t *monoBox(lv_obj_t *parent, int x, int y, int w, int hgt, const char *title);
 
 const char *verdictColor(HCCI2CBaseline::Verdict vd)
 {
@@ -230,26 +243,30 @@ void refresh(void)
     }
     lv_label_set_text(v.addr_tbl, t);
 
-    // Pha gần nhất (mới nhất trên cùng).
-    char r[900];
-    int k = 0;
-    for (int i = 0; i < s.nrecent && k < (int)sizeof(r) - 90; ++i) {
-        const HCCI2CAnalyze::Phase &p = s.recent[i];
-        k += snprintf(r + k, sizeof(r) - k, "0x%02X %s %s", p.addr, p.read ? "R" : "W",
-                      p.addr_ack ? "ACK" : "NACK");
-        const int nd = p.ndata > 6 ? 6 : p.ndata;
-        for (int j = 0; j < nd; ++j) {
-            k += snprintf(r + k, sizeof(r) - k, " %02X%s", p.data[j], p.data_ack[j] ? "" : "!");
+    // Pha gần nhất (mới nhất trên cùng) - chỉ dựng nếu khung còn tồn tại.
+    if (v.recent) {
+        char r[900];
+        int k = 0;
+        for (int i = 0; i < s.nrecent && k < (int)sizeof(r) - 90; ++i) {
+            const HCCI2CAnalyze::Phase &p = s.recent[i];
+            k += snprintf(r + k, sizeof(r) - k, "0x%02X %s %s", p.addr, p.read ? "R" : "W",
+                          p.addr_ack ? "ACK" : "NACK");
+            const int nd = p.ndata > 6 ? 6 : p.ndata;
+            for (int j = 0; j < nd; ++j) {
+                k += snprintf(r + k, sizeof(r) - k, " %02X%s", p.data[j], p.data_ack[j] ? "" : "!");
+            }
+            if (p.ndata > nd || p.truncated) {
+                k += snprintf(r + k, sizeof(r) - k, " ...");
+            }
+            k += snprintf(r + k, sizeof(r) - k, "\n");
         }
-        if (p.ndata > nd || p.truncated) {
-            k += snprintf(r + k, sizeof(r) - k, " ...");
+        if (s.nrecent == 0) {
+            snprintf(r, sizeof(r), "(chưa có)");
         }
-        k += snprintf(r + k, sizeof(r) - k, "\n");
+        lv_label_set_text(v.recent, r);
     }
-    if (s.nrecent == 0) {
-        snprintf(r, sizeof(r), "(chưa có)");
-    }
-    lv_label_set_text(v.recent, r);
+
+    waveRefresh();  // cập nhật đồ thị SCL/SDA
 }
 
 void onTimer(lv_timer_t *)
@@ -333,8 +350,132 @@ void onHwConfirm(lv_event_t *)
     }
 }
 
+// ==================== Đồ thị SCL/SDA (nhúng trong màn hình) ====================
+// Vẽ cửa sổ mẫu thô gần nhất (kWaveBytes = 8192 mẫu). Mỗi vệt là lv_line dạng sóng số: 1 điểm / cột.
+// SCL ở băng trên (vàng), SDA ở băng dưới (xanh). Mức logic 1 ở trên, 0 ở dưới.
+
+// Toạ độ (so với vùng trong của hộp đồ thị, đã trừ padding).
+const int WAVE_SCL_HI = 6, WAVE_SCL_LO = 42;
+const int WAVE_SDA_HI = 50, WAVE_SDA_LO = 86;
+
+void waveRefresh(void)
+{
+    if (v.wave_scl == nullptr || v.wave_buf == nullptr || v.wave_cols < 2) {
+        return;
+    }
+    const int W = v.wave_cols;
+    bool sw = false, kn = false;
+    uint32_t hz = 0;
+    const int nb = HCCI2CMonitor::waveSnapshot(v.wave_buf, HCCI2CMonitor::kWaveBytes, sw, kn, hz);
+    const int nsamp = nb * 4;
+
+    if (nsamp < 2) {
+        for (int x = 0; x < W; ++x) {
+            v.wave_scl_pts[x].x = (lv_coord_t)x;
+            v.wave_scl_pts[x].y = WAVE_SCL_LO;
+            v.wave_sda_pts[x].x = (lv_coord_t)x;
+            v.wave_sda_pts[x].y = WAVE_SDA_LO;
+        }
+        lv_line_set_points(v.wave_scl, v.wave_scl_pts, W);
+        lv_line_set_points(v.wave_sda, v.wave_sda_pts, W);
+        if (v.wave_info) {
+            lv_label_set_text(v.wave_info,
+                              "(chưa có mẫu)  bấm BẮT ĐẦU rồi cấp nguồn main - SCL = vàng, SDA = xanh");
+        }
+        return;
+    }
+
+    for (int x = 0; x < W; ++x) {
+        const long idx = (long)x * (nsamp - 1) / (W - 1);
+        const int by = (int)(idx >> 2), k = (int)(idx & 3);
+        const int s = (v.wave_buf[by] >> (2 * k)) & 3;
+        const int line0 = s & 1, line1 = (s >> 1) & 1;
+        const int scl = sw ? line1 : line0;
+        const int sda = sw ? line0 : line1;
+        v.wave_scl_pts[x].x = (lv_coord_t)x;
+        v.wave_scl_pts[x].y = scl ? WAVE_SCL_HI : WAVE_SCL_LO;
+        v.wave_sda_pts[x].x = (lv_coord_t)x;
+        v.wave_sda_pts[x].y = sda ? WAVE_SDA_HI : WAVE_SDA_LO;
+    }
+    lv_line_set_points(v.wave_scl, v.wave_scl_pts, W);
+    lv_line_set_points(v.wave_sda, v.wave_sda_pts, W);
+
+    if (v.wave_info) {
+        const float us = hz ? (float)nsamp * 1e6f / (float)hz : 0.0f;
+        char t[160];
+        snprintf(t, sizeof(t),
+                 "Cửa sổ %.0f us  |  %d mẫu @ %.0f MHz  |  SCL = vàng, SDA = xanh%s", us, nsamp,
+                 hz / 1e6f, kn ? (sw ? "  (SCL ở dây 1)" : "") : "  (chưa nhận vai dây)");
+        lv_label_set_text(v.wave_info, t);
+    }
+}
+
+void waveFree(void)
+{
+    free(v.wave_scl_pts);
+    free(v.wave_sda_pts);
+    free(v.wave_buf);
+    v.wave_scl_pts = v.wave_sda_pts = nullptr;
+    v.wave_buf = nullptr;
+    v.wave_cols = 0;
+    v.wave_scl = v.wave_sda = v.wave_info = nullptr;
+}
+
+// Dựng khung đồ thị nhúng tại (x, y) rộng w cao h. Cấp phát bộ đệm điểm theo chiều rộng vẽ.
+void waveBuild(lv_obj_t *parent, int x, int y, int w, int h)
+{
+    lv_obj_t *box = monoBox(parent, x, y, w, h, "");
+    v.wave_info = label(box, "Đồ thị SCL/SDA - SCL = vàng, SDA = xanh", &lv_font_be_vietnam_14, C_MUTED);
+    lv_obj_set_width(v.wave_info, w - 20);
+    lv_label_set_long_mode(v.wave_info, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(v.wave_info, 0, 0);
+
+    lv_obj_t *plot = lv_obj_create(box);
+    lv_obj_remove_style_all(plot);
+    lv_obj_set_pos(plot, 0, 22);
+    lv_obj_set_size(plot, w - 20, h - 20 - 22);
+    lv_obj_set_style_bg_color(plot, lv_color_hex(0x05090D), 0);
+    lv_obj_set_style_bg_opa(plot, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(plot, 6, 0);
+    lv_obj_set_style_pad_all(plot, 8, 0);
+    lv_obj_clear_flag(plot, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_update_layout(plot);
+    int inner = lv_obj_get_content_width(plot);
+    if (inner < 100 || inner > 1400) {
+        inner = w - 40;
+    }
+    v.wave_cols = inner;
+
+    lv_obj_t *ls = label(plot, "SCL", &lv_font_be_vietnam_14, C_SCL);
+    lv_obj_set_pos(ls, 0, WAVE_SCL_HI - 2);
+    lv_obj_t *ld = label(plot, "SDA", &lv_font_be_vietnam_14, C_SDA);
+    lv_obj_set_pos(ld, 0, WAVE_SDA_HI - 2);
+
+    v.wave_scl_pts = (lv_point_t *)malloc(sizeof(lv_point_t) * v.wave_cols);
+    v.wave_sda_pts = (lv_point_t *)malloc(sizeof(lv_point_t) * v.wave_cols);
+    v.wave_buf = (uint8_t *)malloc(HCCI2CMonitor::kWaveBytes);
+    if (!v.wave_scl_pts || !v.wave_sda_pts || !v.wave_buf) {
+        waveFree();
+        return;
+    }
+
+    v.wave_scl = lv_line_create(plot);
+    lv_obj_set_style_line_color(v.wave_scl, C_SCL, 0);
+    lv_obj_set_style_line_width(v.wave_scl, 2, 0);
+    lv_obj_set_style_line_rounded(v.wave_scl, false, 0);
+    lv_obj_set_pos(v.wave_scl, 0, 0);
+
+    v.wave_sda = lv_line_create(plot);
+    lv_obj_set_style_line_color(v.wave_sda, C_SDA, 0);
+    lv_obj_set_style_line_width(v.wave_sda, 2, 0);
+    lv_obj_set_style_line_rounded(v.wave_sda, false, 0);
+    lv_obj_set_pos(v.wave_sda, 0, 0);
+}
+
 void onRootDeleted(lv_event_t *)
 {
+    waveFree();
     if (HCCI2CMonitor::running()) {
         HCCI2CMonitor::stop();
     }
@@ -425,13 +566,17 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     v.head = label(root, "", &lv_font_be_vietnam_18, C_TEXT);
     lv_obj_set_width(v.head, W - 56);
     lv_label_set_long_mode(v.head, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(v.head, 28, 118);
+    lv_obj_set_pos(v.head, 28, 112);
 
-    // Hai khung: đếm theo địa chỉ (trái) + pha gần nhất (phải).
-    const int by = 150;
-    const int bh = H - by - 150;
-    const int lw = (W - 56 - 20) * 52 / 100;
-    const int rw = (W - 56 - 20) - lw;
+    // Khung đồ thị SCL/SDA (nhúng, full chiều ngang).
+    const int wy = 138;
+    const int wh = 150;
+    waveBuild(root, 28, wy, W - 56, wh);
+
+    // Khung đếm theo địa chỉ (full chiều ngang).
+    const int by = wy + wh + 8;
+    const int bh = (H - 94) - by;
+    const int lw = W - 56;
     lv_obj_t *lb = monoBox(root, 28, by, lw, bh, "");
     v.lbox_title = label(lb, "Theo địa chỉ (R / W / NACK):", &lv_font_be_vietnam_16, C_MUTED);
     lv_obj_set_width(v.lbox_title, lw - 20);
@@ -442,29 +587,24 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_label_set_long_mode(v.addr_tbl, LV_LABEL_LONG_WRAP);
     lv_label_set_recolor(v.addr_tbl, true);  // tô màu verdict khi so chuẩn (#RRGGBB ...#)
     lv_obj_set_pos(v.addr_tbl, 0, 44);
+    v.recent = nullptr;  // đã bỏ khung "Giao dịch gần nhất"
 
-    lv_obj_t *rb = monoBox(root, 28 + lw + 20, by, rw, bh, "Giao dịch gần nhất (mới nhất trên cùng):");
-    v.recent = label(rb, "", &lv_font_be_vietnam_16, C_TEXT);
-    lv_obj_set_width(v.recent, rw - 20);
-    lv_label_set_long_mode(v.recent, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(v.recent, 0, 26);
-
-    // Ghi chú diễn giải (bằng chứng, không kết luận).
+    // Ghi chú diễn giải (bằng chứng, không kết luận) - 1 dòng cho gọn.
     lv_obj_t *note = label(root,
-                           "Số đếm là BẰNG CHỨNG hành vi để so main tốt <-> lỗi. Kết luận hỏng IC cần xem thêm "
-                           "ACK/NACK, dữ liệu, thời điểm và đo thực tế. Bật nguồn main SAU khi bấm BẮT ĐẦU để bắt "
-                           "trọn chuỗi khởi tạo.",
+                           "Số đếm là BẰNG CHỨNG hành vi (so main tốt <-> lỗi). Bật nguồn main SAU khi bấm BẮT ĐẦU "
+                           "để bắt trọn chuỗi khởi tạo.",
                            &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_width(note, W - 56);
-    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(note, 28, H - 128);
+    lv_label_set_long_mode(note, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(note, 28, H - 90);
 
     // Khối xác nhận mạch chuyển mức (nếu chưa xác nhận) - nguồn PARLIO bị khoá tới khi xác nhận.
+    // Phủ cả vùng đồ thị + hai khung dữ liệu.
     if (!HCCSpmiMonitor::hwConfirmed()) {
         v.hw_box = lv_obj_create(root);
         lv_obj_remove_style_all(v.hw_box);
-        lv_obj_set_pos(v.hw_box, 28, by);
-        lv_obj_set_size(v.hw_box, W - 56, bh);
+        lv_obj_set_pos(v.hw_box, 28, wy);
+        lv_obj_set_size(v.hw_box, W - 56, (by + bh) - wy);
         lv_obj_set_style_bg_color(v.hw_box, lv_color_hex(0x241A10), 0);
         lv_obj_set_style_bg_opa(v.hw_box, LV_OPA_COVER, 0);
         lv_obj_set_style_radius(v.hw_box, 10, 0);

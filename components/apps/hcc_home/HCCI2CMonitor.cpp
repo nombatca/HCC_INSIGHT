@@ -68,6 +68,8 @@ public:
         _last_rise_us = _t0;
         _lost_chunks = 0;
         _msg[0] = '\0';
+        _wave_head = 0;
+        _wave_count = 0;
     }
 
     void samples(const uint8_t *d, size_t n) override
@@ -80,8 +82,26 @@ public:
         } else {
             detectAndFeed(d, n);
         }
+        writeWave(d, n);  // giữ cửa sổ mẫu thô gần nhất cho đồ thị
         _pos += (uint64_t)n * 4;
         afterChunk();
+    }
+
+    // Chép cửa sổ mẫu thô gần nhất (cũ -> mới) cho giao diện vẽ. Trả số byte.
+    int waveCopy(uint8_t *out, int cap, bool &swapped, bool &known, uint32_t &hz) const
+    {
+        swapped = (_sel == 1);
+        known = _lines_known;
+        hz = _hz;
+        int cnt = (int)_wave_count;
+        if (cnt > cap) {
+            cnt = cap;
+        }
+        const uint32_t start = (_wave_count < (uint32_t)kWaveBytes) ? 0 : _wave_head;
+        for (int i = 0; i < cnt; ++i) {
+            out[i] = _wave[(start + i) % kWaveBytes];
+        }
+        return cnt;
     }
 
     void idle(uint64_t n) override
@@ -145,6 +165,30 @@ public:
 private:
     // Giải mã 1 chiều đã chốt: SCL = dây (_sel==1 ? 1 : 0). Dùng feedPacked (inline + bỏ-qua byte nghỉ).
     void feedSel(const uint8_t *d, size_t n) { _dec[_sel].feedPacked(d, n, _sel == 1); }
+
+    // Ghi byte thô vào vòng đệm đồ thị (giữ kWaveBytes byte mới nhất). Rẻ: tối đa 1 memcpy <= 2 KB / chunk.
+    void writeWave(const uint8_t *d, size_t n)
+    {
+        if (n >= (size_t)kWaveBytes) {
+            memcpy(_wave, d + (n - kWaveBytes), kWaveBytes);
+            _wave_head = 0;
+            _wave_count = kWaveBytes;
+            return;
+        }
+        size_t first = (size_t)kWaveBytes - _wave_head;
+        if (first > n) {
+            first = n;
+        }
+        memcpy(_wave + _wave_head, d, first);
+        if (n > first) {
+            memcpy(_wave, d + first, n - first);
+        }
+        _wave_head = (uint32_t)((_wave_head + n) % kWaveBytes);
+        _wave_count += (uint32_t)n;
+        if (_wave_count > (uint32_t)kWaveBytes) {
+            _wave_count = kWaveBytes;
+        }
+    }
 
     // Chưa chốt chiều: giải mã SONG SONG cả hai chiều (không mất giao dịch đầu) + đếm cạnh để chọn.
     // Dùng feedPacked (inline + bỏ-qua byte đồng mức) cho CẢ hai bộ giải mã để theo kịp 20 MHz; đếm cạnh
@@ -279,6 +323,9 @@ private:
     float _peak_khz = 0;
     uint32_t _lost_chunks = 0;
     char _msg[128];
+    uint8_t _wave[kWaveBytes];  // vòng đệm mẫu thô cho đồ thị
+    uint32_t _wave_head = 0;    // vị trí ghi kế
+    uint32_t _wave_count = 0;   // số byte đã có (<= kWaveBytes)
 };
 
 Engine s_eng;
@@ -403,6 +450,19 @@ Snapshot &uiSnapshot(void)
     return s_ui;
 }
 
+int waveSnapshot(uint8_t *out, int cap, bool &swapped, bool &known, uint32_t &hz)
+{
+    if (out == nullptr || cap <= 0) {
+        swapped = known = false;
+        hz = 0;
+        return 0;
+    }
+    lock();
+    const int n = s_eng.waveCopy(out, cap, swapped, known, hz);
+    unlock();
+    return n;
+}
+
 }  // namespace HCCI2CMonitor
 
 #else  // !ESP_PLATFORM (host build: không có phần cứng)
@@ -414,6 +474,12 @@ bool running(void) { return false; }
 void snapshot(Snapshot &out) { out = Snapshot(); }
 static Snapshot s_ui_host;
 Snapshot &uiSnapshot(void) { return s_ui_host; }
+int waveSnapshot(uint8_t *, int, bool &swapped, bool &known, uint32_t &hz)
+{
+    swapped = known = false;
+    hz = 0;
+    return 0;
+}
 }  // namespace HCCI2CMonitor
 
 #endif
