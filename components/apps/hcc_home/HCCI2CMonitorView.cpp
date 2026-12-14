@@ -10,6 +10,10 @@
 #include "HCCRffe.hpp"
 #include "HCCSpmiMonitor.hpp"
 
+#ifdef ESP_PLATFORM
+#include "esp_heap_caps.h"
+#endif
+
 namespace HCCI2CMonitorView {
 
 namespace {
@@ -358,6 +362,18 @@ void onHwConfirm(lv_event_t *)
 const int WAVE_SCL_HI = 4, WAVE_SCL_LO = 32;
 const int WAVE_SDA_HI = 38, WAVE_SDA_LO = 66;
 
+// Cấp bộ đệm đồ thị trong PSRAM (chỉ là dữ liệu vẽ, KHÔNG cần RAM nội/DMA) để không lấn RAM nội của vòng DMA.
+void *waveAlloc(size_t n)
+{
+#ifdef ESP_PLATFORM
+    void *p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+    if (p) {
+        return p;
+    }
+#endif
+    return malloc(n);  // dự phòng: không có PSRAM
+}
+
 void waveRefresh(void)
 {
     if (v.wave_scl == nullptr || v.wave_buf == nullptr || v.wave_cols < 2) {
@@ -447,9 +463,9 @@ void waveBuild(lv_obj_t *parent, int x, int y, int w, int h)
     }
     v.wave_cols = inner;
 
-    v.wave_scl_pts = (lv_point_t *)malloc(sizeof(lv_point_t) * v.wave_cols);
-    v.wave_sda_pts = (lv_point_t *)malloc(sizeof(lv_point_t) * v.wave_cols);
-    v.wave_buf = (uint8_t *)malloc(HCCI2CMonitor::kWaveBytes);
+    v.wave_scl_pts = (lv_point_t *)waveAlloc(sizeof(lv_point_t) * v.wave_cols);
+    v.wave_sda_pts = (lv_point_t *)waveAlloc(sizeof(lv_point_t) * v.wave_cols);
+    v.wave_buf = (uint8_t *)waveAlloc(HCCI2CMonitor::kWaveBytes);
     if (!v.wave_scl_pts || !v.wave_sda_pts || !v.wave_buf) {
         waveFree();
         return;

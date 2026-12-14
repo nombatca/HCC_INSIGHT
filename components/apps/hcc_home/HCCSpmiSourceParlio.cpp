@@ -40,6 +40,15 @@ volatile uint32_t s_isr_overruns;
 // lần sau không cấp nổi khối 66 KB liền mạch ("hết RAM nội cho bộ đệm DMA").
 uint8_t *s_ring = nullptr;
 
+// Cấp bộ đệm vòng nếu chưa có. Dùng chung cho reserveRing() (lúc khởi động) và run() (dự phòng).
+bool allocRing(void)
+{
+    if (s_ring == nullptr) {
+        s_ring = (uint8_t *)heap_caps_aligned_calloc(64, 1, RING_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    }
+    return s_ring != nullptr;
+}
+
 bool IRAM_ATTR onPartial(parlio_rx_unit_handle_t, const parlio_rx_event_data_t *e, void *)
 {
     Chunk c = {(const uint8_t *)e->data, (uint32_t)e->recv_bytes};
@@ -93,9 +102,7 @@ public:
         bool ok = false;
         uint32_t seen_ov = 0;
         esp_err_t r = ESP_OK;
-        if (s_ring == nullptr) {
-            s_ring = (uint8_t *)heap_caps_aligned_calloc(64, 1, RING_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-        }
+        allocRing();  // thường đã cấp sẵn lúc khởi động (reserveRing); đây là dự phòng.
         uint8_t *ring = s_ring;
         if (ring == nullptr) {
             snprintf(err, es, "Hết RAM nội cho bộ đệm DMA (%u KB)", (unsigned)(RING_BYTES / 1024));
@@ -207,6 +214,16 @@ ParlioSource s_parlio;
 Source *parlio()
 {
     return &s_parlio;
+}
+
+bool reserveRing(void)
+{
+    return allocRing();
+}
+
+size_t ringBytes(void)
+{
+    return RING_BYTES;
 }
 
 }  // namespace HCCSpmiSource
