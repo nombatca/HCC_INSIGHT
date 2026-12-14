@@ -18,7 +18,12 @@
 #include "hcc_cores.h"
 #include "setting/hcc_clock.h"
 #include "hcc_home/HCCUsbDisk.hpp"
-#include "hcc_home/HCCSpmiSource.hpp"
+
+// Khai báo trước (không include cả HCCSpmiSource.hpp để tránh kéo chuỗi header xung đột vào main.cpp).
+namespace HCCSpmiSource {
+bool reserveRing(void);
+size_t ringBytes(void);
+}  // namespace HCCSpmiSource
 
 static const char *TAG = "main";
 
