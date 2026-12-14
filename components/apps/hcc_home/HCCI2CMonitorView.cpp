@@ -355,8 +355,8 @@ void onHwConfirm(lv_event_t *)
 // SCL ở băng trên (vàng), SDA ở băng dưới (xanh). Mức logic 1 ở trên, 0 ở dưới.
 
 // Toạ độ (so với vùng trong của hộp đồ thị, đã trừ padding).
-const int WAVE_SCL_HI = 6, WAVE_SCL_LO = 42;
-const int WAVE_SDA_HI = 50, WAVE_SDA_LO = 86;
+const int WAVE_SCL_HI = 4, WAVE_SCL_LO = 38;
+const int WAVE_SDA_HI = 44, WAVE_SDA_LO = 78;
 
 void waveRefresh(void)
 {
@@ -447,11 +447,6 @@ void waveBuild(lv_obj_t *parent, int x, int y, int w, int h)
     }
     v.wave_cols = inner;
 
-    lv_obj_t *ls = label(plot, "SCL", &lv_font_be_vietnam_14, C_SCL);
-    lv_obj_set_pos(ls, 0, WAVE_SCL_HI - 2);
-    lv_obj_t *ld = label(plot, "SDA", &lv_font_be_vietnam_14, C_SDA);
-    lv_obj_set_pos(ld, 0, WAVE_SDA_HI - 2);
-
     v.wave_scl_pts = (lv_point_t *)malloc(sizeof(lv_point_t) * v.wave_cols);
     v.wave_sda_pts = (lv_point_t *)malloc(sizeof(lv_point_t) * v.wave_cols);
     v.wave_buf = (uint8_t *)malloc(HCCI2CMonitor::kWaveBytes);
@@ -532,10 +527,10 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     snprintf(pins, sizeof(pins), "qua mạch chuyển mức  |  SCL<->SCLK GPIO%d  |  SDA<->SDATA GPIO%d",
              HCCRffe::sclkPin(), HCCRffe::sdataPin());
     lv_obj_t *lp = label(root, pins, &lv_font_be_vietnam_14, C_MUTED);
-    lv_obj_set_pos(lp, 360, 24);
+    lv_obj_set_pos(lp, 28, 46);  // dòng riêng, không để tiêu đề font 28 đè lên
 
     // Hàng điều khiển.
-    const int y1 = 58;
+    const int y1 = 70;
     v.rate_dd = lv_dropdown_create(root);
     lv_dropdown_set_options(v.rate_dd, "10 MHz (nên dùng cho I2C)\n5 MHz (bus chậm)\n20 MHz\n40 MHz\n80 MHz");
     lv_dropdown_set_selected(v.rate_dd, s_rate);
@@ -566,11 +561,11 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     v.head = label(root, "", &lv_font_be_vietnam_18, C_TEXT);
     lv_obj_set_width(v.head, W - 56);
     lv_label_set_long_mode(v.head, LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(v.head, 28, 112);
+    lv_obj_set_pos(v.head, 28, 124);
 
     // Khung đồ thị SCL/SDA (nhúng, full chiều ngang).
-    const int wy = 138;
-    const int wh = 150;
+    const int wy = 150;
+    const int wh = 140;
     waveBuild(root, 28, wy, W - 56, wh);
 
     // Khung đếm theo địa chỉ (full chiều ngang).
