@@ -19,12 +19,6 @@
 #include "setting/hcc_clock.h"
 #include "hcc_home/HCCUsbDisk.hpp"
 
-// Khai báo trước (không include cả HCCSpmiSource.hpp để tránh kéo chuỗi header xung đột vào main.cpp).
-namespace HCCSpmiSource {
-bool reserveRing(void);
-size_t ringBytes(void);
-}  // namespace HCCSpmiSource
-
 static const char *TAG = "main";
 
 LV_IMG_DECLARE(img_hcc_home_wallpaper);
@@ -59,6 +53,8 @@ static void onHomeScreenLoadEvent(lv_event_t *event)
     lv_obj_set_style_bg_opa(s_status_bar_obj, home_shown ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
 }
 
+extern "C" void app_main(void)
+{
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -101,17 +97,6 @@ static void onHomeScreenLoadEvent(lv_event_t *event)
 
     // Bus I2C đã khởi tạo (cảm ứng): đọc giờ từ module DS3231 nếu có gắn.
     hcc_clock_ext_rtc_init();
-
-    // Đặt chỗ bộ đệm vòng DMA 66 KB cho GIÁM SÁT I2C/SPMI NGAY BÂY GIỜ: các bộ đệm DMA của hệ thống
-    // (màn hình, âm thanh, USB) đã cấp xong ở trên, còn các màn ứng dụng thì CHƯA mở nên RAM nội còn một
-    // khối lớn liền mạch. Giữ vĩnh viễn -> về sau bấm BẮT ĐẦU không phải tìm 66 KB liền trong heap đã phân
-    // mảnh (sửa triệt để lỗi "hết RAM nội cho bộ đệm DMA"). Không đặt được thì run() sẽ thử lại khi dùng.
-    if (HCCSpmiSource::reserveRing()) {
-        ESP_LOGI(TAG, "Đã đặt chỗ bộ đệm DMA giám sát (%u KB RAM nội)",
-                 (unsigned)(HCCSpmiSource::ringBytes() / 1024));
-    } else {
-        ESP_LOGW(TAG, "Chưa đặt chỗ được bộ đệm DMA giám sát lúc khởi động (sẽ thử lại khi dùng)");
-    }
 
     ESP_ERROR_CHECK(bsp_display_lock(-1) ? ESP_OK : ESP_ERR_TIMEOUT);
 

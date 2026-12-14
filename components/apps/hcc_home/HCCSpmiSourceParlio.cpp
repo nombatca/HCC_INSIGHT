@@ -49,6 +49,16 @@ bool allocRing(void)
     return s_ring != nullptr;
 }
 
+// SỬA TRIỆT ĐỂ lỗi "hết RAM nội cho bộ đệm DMA": đặt chỗ vòng DMA 66 KB NGAY KHI NẠP CHƯƠNG TRÌNH.
+// Constructor toàn cục chạy sau khi heap sẵn sàng nhưng TRƯỚC app_main (và trước khi màn hình/âm thanh/USB
+// cấp phát), nên RAM nội lúc này còn gần như trống hoàn toàn và liền mạch -> cấp khối 66 KB chắc chắn được.
+// Giữ vĩnh viễn (không bao giờ free) -> về sau bấm BẮT ĐẦU chỉ tái dùng, không phải tìm 66 KB liền trong heap
+// đã phân mảnh. Không gọi ESP_LOG ở đây vì hệ log có thể chưa sẵn lúc global ctor chạy.
+struct RingReserver {
+    RingReserver() { allocRing(); }
+};
+RingReserver s_ring_reserver;
+
 bool IRAM_ATTR onPartial(parlio_rx_unit_handle_t, const parlio_rx_event_data_t *e, void *)
 {
     Chunk c = {(const uint8_t *)e->data, (uint32_t)e->recv_bytes};
