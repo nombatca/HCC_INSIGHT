@@ -2407,7 +2407,7 @@ void HCCHome::onI2CMapBack(lv_event_t *event)
     }
 }
 
-// Gọi từ task chụp sóng (nhân 0): dùng chung bus GPIO4/5 với I2C SCANNER / EEPROM.
+// Gọi từ task chụp sóng (nhân 0): dùng chung bus GPIO2/3 với I2C SCANNER / EEPROM.
 void *HCCHome::i2cBusForScope(void *user)
 {
     HCCHome *app = static_cast<HCCHome *>(user);
@@ -2420,7 +2420,7 @@ void HCCHome::onEepromClicked(lv_event_t *event)
     if (app == nullptr || app->_screen == nullptr) {
         return;
     }
-    // EEPROM TOOL mới (HCCEepromView); dùng chung bus I2C GPIO4/5 với I2C SCANNER.
+    // EEPROM TOOL mới (HCCEepromView); dùng chung bus I2C GPIO2/3 với I2C SCANNER.
     app->detachScreenObjects();
     lv_obj_clean(app->_screen);
     HCCEepromView::show(app->_screen, onBackClicked, app, i2cBusForScope, app);

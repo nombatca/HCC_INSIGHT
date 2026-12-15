@@ -166,7 +166,7 @@ void workerTask(void *)
         bus = (i2c_master_bus_handle_t)(s_get_bus ? s_get_bus(s_bus_user) : nullptr);
         if (bus == nullptr) {
             r.err = ESP_FAIL;
-            snprintf(r.msg, sizeof(r.msg), "Không khởi tạo được bus I2C (GPIO4 / GPIO5)");
+            snprintf(r.msg, sizeof(r.msg), "Không khởi tạo được bus I2C (SCL GPIO2 / SDA GPIO3)");
             goto done;
         }
     }
@@ -404,7 +404,7 @@ void updateInfo(void)
     lv_label_set_text(v.info_chip[2], b);
     snprintf(b, sizeof(b), "0x%02X", s_addr);
     lv_label_set_text(v.info_chip[3], b);
-    lv_label_set_text(v.info_chip[4], "I2C GPIO4/5");
+    lv_label_set_text(v.info_chip[4], "SCL GPIO2 / SDA GPIO3");
     if (s_busy) {
         lv_label_set_text(v.info_chip[5], "Đang chạy");
         lv_obj_set_style_text_color(v.info_chip[5], C_CHANGED, 0);
