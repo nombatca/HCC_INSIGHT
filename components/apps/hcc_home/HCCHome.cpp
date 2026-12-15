@@ -3397,8 +3397,12 @@ i2c_master_bus_handle_t HCCHome::ensureI2CBus(bool swap)
         if (_i2c_swapped == swap) {
             return _external_i2c_bus;
         }
-        i2c_del_master_bus(_external_i2c_bus);  // đổi hướng -> tạo lại
+        // Đổi hướng -> gỡ & tạo lại. Chờ một nhịp cho giao dịch probe vừa rồi giải phóng hẳn
+        // trước khi gỡ bus (gỡ ngay sau probe timeout dễ treo ngẫu nhiên).
+        vTaskDelay(pdMS_TO_TICKS(10));
+        i2c_del_master_bus(_external_i2c_bus);
         _external_i2c_bus = nullptr;
+        vTaskDelay(pdMS_TO_TICKS(10));  // để chân/ngoại vi I2C ổn định trước khi tạo lại
     }
 
     i2c_master_bus_config_t bus_config = {};

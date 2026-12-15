@@ -638,7 +638,7 @@ bool startJob(Op op, const char *path = nullptr)
     s_done = 0;
     s_total = 1;
     s_busy = true;
-    if (xTaskCreatePinnedToCore(workerTask, "hcc_eeprom_ui", 6144, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
+    if (xTaskCreatePinnedToCore(workerTask, "hcc_eeprom_ui", 8192, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
         s_busy = false;
         addLog("Không tạo được task");
         return false;
