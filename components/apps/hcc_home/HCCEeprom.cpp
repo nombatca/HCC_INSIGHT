@@ -95,6 +95,7 @@ esp_err_t HCCEeprom::read(i2c_master_bus_handle_t bus, const Config &cfg, uint32
         if (ret != ESP_OK) {
             printf("[HCC EEPROM] read @0x%04X (dev 0x%02X) failed: %s\n", static_cast<unsigned>(mem), a,
                    esp_err_to_name(ret));
+            i2c_master_bus_reset(bus);  // gỡ kẹt FSM sau timeout để lần sau còn dùng được bus
             break;
         }
         done += n;
@@ -147,6 +148,7 @@ esp_err_t HCCEeprom::write(i2c_master_bus_handle_t bus, const Config &cfg, uint3
         if (ret != ESP_OK) {
             printf("[HCC EEPROM] write @0x%04X (dev 0x%02X) failed: %s\n", static_cast<unsigned>(mem), a,
                    esp_err_to_name(ret));
+            i2c_master_bus_reset(bus);  // gỡ kẹt FSM sau timeout
             break;
         }
         vTaskDelay(pdMS_TO_TICKS(cfg.write_cycle_ms));  // chờ chu kỳ ghi nội bộ t_WR

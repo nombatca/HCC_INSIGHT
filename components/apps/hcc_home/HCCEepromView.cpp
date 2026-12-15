@@ -257,6 +257,7 @@ HCCEeprom::Config currentConfig(void)
     c.total_size = CHIPS[s_chip].size;
     c.page_size = CHIPS[s_chip].page;
     c.address_width = CHIPS[s_chip].aw;
+    c.scl_speed_hz = 50000;  // 50kHz: chịu pull-up yếu / dây dài tốt hơn 100kHz (tránh I2C hardware timeout)
     return c;
 }
 
@@ -1166,6 +1167,12 @@ void doBack(void *)
 void onBack(lv_event_t *)
 {
     if (s_back_pending) {
+        return;
+    }
+    // ĐANG CHẠY tác vụ I2C: KHÔNG rời màn - nếu rời, bus I2C có thể bị xoá/đổi trong khi ngắt còn treo
+    // (sau hardware timeout) -> ngắt bắn vào bus đã giải phóng -> panic. Chờ tác vụ xong (vài giây) rồi quay lại.
+    if (s_busy) {
+        addLog("Đang chạy, chờ xong rồi hãy quay lại");
         return;
     }
     s_back_pending = true;

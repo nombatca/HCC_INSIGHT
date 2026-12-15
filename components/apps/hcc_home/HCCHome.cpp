@@ -2353,6 +2353,7 @@ void HCCHome::onI2CMonitorClicked(lv_event_t *event)
     }
     // GIÁM SÁT dùng PARLIO trên GPIO2/3; giải phóng bus i2c master (SCAN) đang giữ 2/3 để tránh xung đột chân.
     if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);  // dọn ngắt/giao dịch treo trước khi gỡ (tránh panic hw=0)
         i2c_del_master_bus(app->_external_i2c_bus);
         app->_external_i2c_bus = nullptr;
     }
@@ -3397,8 +3398,9 @@ i2c_master_bus_handle_t HCCHome::ensureI2CBus(bool swap)
         if (_i2c_swapped == swap) {
             return _external_i2c_bus;
         }
-        // Đổi hướng -> gỡ & tạo lại. Chờ một nhịp cho giao dịch probe vừa rồi giải phóng hẳn
-        // trước khi gỡ bus (gỡ ngay sau probe timeout dễ treo ngẫu nhiên).
+        // Đổi hướng -> gỡ & tạo lại. Reset bus trước (dọn giao dịch/ngắt còn treo sau probe timeout) rồi
+        // mới gỡ: gỡ bus khi ngắt còn treo -> ngắt bắn vào vùng đã giải phóng -> panic (hw=0x0).
+        i2c_master_bus_reset(_external_i2c_bus);
         vTaskDelay(pdMS_TO_TICKS(10));
         i2c_del_master_bus(_external_i2c_bus);
         _external_i2c_bus = nullptr;
