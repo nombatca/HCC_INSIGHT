@@ -73,6 +73,7 @@ int s_chip = 3;     // 24C08
 int s_addr = 0x50;
 bool s_color_changed = true;
 bool s_show_ascii = true;
+bool s_swap = false;  // hướng bus hiện tại: true = đảo SCL/SDA (SCL=GPIO3, SDA=GPIO2)
 
 // ==================== Dữ liệu ====================
 
@@ -103,6 +104,7 @@ struct Result {
     uint32_t len = 0;       // OP_LOAD: số byte
     uint32_t diffs = 0;     // OP_WRITE / OP_VERIFY / OP_ERASE
     uint32_t first_diff = 0;
+    bool swap = false;      // OP_SCAN: hướng SCL/SDA tìm thấy chip
     char msg[160] = "";
 };
 
@@ -160,10 +162,12 @@ void workerTask(void *)
 {
     Result r;
     r.op = s_job.op;
+    r.swap = s_swap;
     const HCCEeprom::Config &cfg = s_job.cfg;
     i2c_master_bus_handle_t bus = nullptr;
-    if (r.op != OP_SAVE && r.op != OP_LOAD) {
-        bus = (i2c_master_bus_handle_t)(s_get_bus ? s_get_bus(s_bus_user) : nullptr);
+    if (r.op != OP_SAVE && r.op != OP_LOAD && r.op != OP_SCAN) {
+        // Dùng hướng SCL/SDA đã dò được (s_swap).
+        bus = (i2c_master_bus_handle_t)(s_get_bus ? s_get_bus(s_bus_user, s_swap) : nullptr);
         if (bus == nullptr) {
             r.err = ESP_FAIL;
             snprintf(r.msg, sizeof(r.msg), "Không khởi tạo được bus I2C (SCL GPIO2 / SDA GPIO3)");
@@ -172,12 +176,27 @@ void workerTask(void *)
     }
     switch (r.op) {
     case OP_SCAN:
-        for (int i = 0; i < 8; ++i) {
-            if (i2c_master_probe(bus, 0x50 + i, 30) == ESP_OK) {
-                r.found |= (uint8_t)(1u << i);
+        // Tự dò & đảo: thử hướng thường (SCL2/SDA3) trước; không thấy thì thử hướng đảo (SCL3/SDA2).
+        s_total = 16;
+        for (int sw = 0; sw < 2 && r.found == 0; ++sw) {
+            bus = (i2c_master_bus_handle_t)(s_get_bus ? s_get_bus(s_bus_user, sw != 0) : nullptr);
+            if (bus == nullptr) {
+                continue;
             }
-            s_done = i + 1;
-            s_total = 8;
+            uint8_t f = 0;
+            for (int i = 0; i < 8; ++i) {
+                if (i2c_master_probe(bus, 0x50 + i, 30) == ESP_OK) {
+                    f |= (uint8_t)(1u << i);
+                }
+                s_done = sw * 8 + i + 1;
+            }
+            if (f != 0) {
+                r.found = f;
+                r.swap = (sw != 0);  // ghi nhớ hướng tìm thấy chip
+            }
+        }
+        if (r.found == 0) {
+            r.swap = false;  // không thấy: về hướng mặc định
         }
         break;
     case OP_READ:
@@ -404,7 +423,7 @@ void updateInfo(void)
     lv_label_set_text(v.info_chip[2], b);
     snprintf(b, sizeof(b), "0x%02X", s_addr);
     lv_label_set_text(v.info_chip[3], b);
-    lv_label_set_text(v.info_chip[4], "SCL GPIO2 / SDA GPIO3");
+    lv_label_set_text(v.info_chip[4], s_swap ? "SCL GPIO3 / SDA GPIO2 (đảo)" : "SCL GPIO2 / SDA GPIO3");
     if (s_busy) {
         lv_label_set_text(v.info_chip[5], "Đang chạy");
         lv_obj_set_style_text_color(v.info_chip[5], C_CHANGED, 0);
@@ -647,6 +666,7 @@ void applyResult(void)
     }
     switch (r.op) {
     case OP_SCAN: {
+        s_swap = r.swap;  // nhớ hướng SCL/SDA đã dò để ĐỌC/GHI dùng
         std::string list;
         for (int i = 0; i < 8; ++i) {
             const bool f = r.found & (1u << i);
@@ -658,7 +678,13 @@ void applyResult(void)
                 list += b;
             }
         }
-        addLog("Quét I2C (0x50-0x57): %s", list.empty() ? "không thấy thiết bị" : list.c_str());
+        if (r.found) {
+            addLog("Quét I2C (0x50-0x57):%s  [%s]", list.c_str(),
+                   s_swap ? "đảo SCL3/SDA2" : "SCL2/SDA3");
+        } else {
+            addLog("Quét I2C: không thấy thiết bị ở cả 2 hướng - kiểm tra dây, nguồn, pull-up 4,7k");
+        }
+        updateInfo();  // cập nhật dòng "Giao tiếp" theo hướng dò được
         break;
     }
     case OP_READ:

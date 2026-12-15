@@ -2414,6 +2414,13 @@ void *HCCHome::i2cBusForScope(void *user)
     return app != nullptr ? static_cast<void *>(app->ensureI2CBus()) : nullptr;
 }
 
+// EEPROM: trả bus theo hướng SCL/SDA yêu cầu (tự đảo khi dò không thấy chip).
+void *HCCHome::i2cBusForEeprom(void *user, bool swap)
+{
+    HCCHome *app = static_cast<HCCHome *>(user);
+    return app != nullptr ? static_cast<void *>(app->ensureI2CBus(swap)) : nullptr;
+}
+
 void HCCHome::onEepromClicked(lv_event_t *event)
 {
     HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
@@ -2423,7 +2430,7 @@ void HCCHome::onEepromClicked(lv_event_t *event)
     // EEPROM TOOL mới (HCCEepromView); dùng chung bus I2C GPIO2/3 với I2C SCANNER.
     app->detachScreenObjects();
     lv_obj_clean(app->_screen);
-    HCCEepromView::show(app->_screen, onBackClicked, app, i2cBusForScope, app);
+    HCCEepromView::show(app->_screen, onBackClicked, app, i2cBusForEeprom, app);
 }
 
 // Shared setup for both EEPROM operations: mark busy, show status, disable both buttons.
@@ -3382,16 +3389,23 @@ void HCCHome::performScan()
 }
 
 // Lazily bring up the shared external I2C bus (same pins as the scanner).
-i2c_master_bus_handle_t HCCHome::ensureI2CBus()
+// swap = true: đảo SCL/SDA (SCL=GPIO3, SDA=GPIO2) cho trường hợp cắm chéo dây EEPROM.
+// Nếu bus đang ở hướng khác thì gỡ rồi tạo lại.
+i2c_master_bus_handle_t HCCHome::ensureI2CBus(bool swap)
 {
     if (_external_i2c_bus != nullptr) {
-        return _external_i2c_bus;
+        if (_i2c_swapped == swap) {
+            return _external_i2c_bus;
+        }
+        i2c_del_master_bus(_external_i2c_bus);  // đổi hướng -> tạo lại
+        _external_i2c_bus = nullptr;
     }
 
     i2c_master_bus_config_t bus_config = {};
     bus_config.i2c_port = I2C_NUM_0;
-    bus_config.sda_io_num = GPIO_NUM_3;  // cùng chân với XEM SÓNG/GIÁM SÁT (qua mạch chuyển mức)
-    bus_config.scl_io_num = GPIO_NUM_2;  // GPIO4/5 nay là chân DIR của RFFE
+    // Mặc định: SCL=GPIO2, SDA=GPIO3 (GPIO4/5 nay là chân DIR của RFFE). Đảo khi swap.
+    bus_config.scl_io_num = swap ? GPIO_NUM_3 : GPIO_NUM_2;
+    bus_config.sda_io_num = swap ? GPIO_NUM_2 : GPIO_NUM_3;
     bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
     bus_config.glitch_ignore_cnt = 7;
     bus_config.trans_queue_depth = 0;
@@ -3401,6 +3415,8 @@ i2c_master_bus_handle_t HCCHome::ensureI2CBus()
     if (ret != ESP_OK) {
         printf("[HCC EEPROM] I2C init failed: %s\n", esp_err_to_name(ret));
         _external_i2c_bus = nullptr;
+    } else {
+        _i2c_swapped = swap;
     }
     return _external_i2c_bus;
 }

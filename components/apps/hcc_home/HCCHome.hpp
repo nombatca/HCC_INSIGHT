@@ -103,6 +103,7 @@ private:
     static void onI2CMapClicked(lv_event_t *event);
     static void onI2CMapBack(lv_event_t *event);
     static void *i2cBusForScope(void *user);
+    static void *i2cBusForEeprom(void *user, bool swap);  // EEPROM: cho phép tự đảo SCL/SDA
     static void onBackClicked(lv_event_t *event);
     static void onRecoveryClicked(lv_event_t *event);
     // IPHONE HARDWARE CHECK (trong màn USB HUB).
@@ -144,6 +145,7 @@ private:
     static void scanTask(void *arg);
     void performScan();
     i2c_master_bus_handle_t _external_i2c_bus;
+    bool _i2c_swapped = false;  // bus ngoài đang ở hướng đảo SCL/SDA?
     static void applyScanResult(void *arg);
 
     // EEPROM module: đọc EEPROM I2C và lưu bản dump ra thẻ SD.
@@ -166,7 +168,7 @@ private:
     void beginEepromOp(const char *status);
     static void applyEepromResult(void *arg);
     static void applyEepromView(void *arg);
-    i2c_master_bus_handle_t ensureI2CBus();
+    i2c_master_bus_handle_t ensureI2CBus(bool swap = false);
 
     // PANIC & AI ANALYZE module.
     static void onPanicClicked(lv_event_t *event);
