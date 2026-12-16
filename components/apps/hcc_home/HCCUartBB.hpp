@@ -38,4 +38,9 @@ void clear(void);
 // Tạm dừng UART nếu đang chạy để đọc chân thô; giao diện tự khởi động lại ở baud dò được.
 uint32_t detectBaud(void);
 
+// Đảo cực RX: dùng khi tín hiệu UART bị đảo (idle mức thấp / mạch chuyển mức đảo) -> baud nào cũng ra rác.
+// Đặt trước start(); đang chạy thì gọi start() lại để áp dụng.
+void setInvert(bool inv);
+bool invert(void);
+
 }  // namespace HCCUartBB

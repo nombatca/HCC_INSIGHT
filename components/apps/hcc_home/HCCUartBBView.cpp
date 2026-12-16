@@ -38,6 +38,7 @@ struct View {
     lv_obj_t *status = nullptr;
     lv_obj_t *logbox = nullptr;
     lv_obj_t *logtxt = nullptr;
+    lv_obj_t *inv_lbl = nullptr;
     lv_timer_t *timer = nullptr;
     char *buf = nullptr;  // bộ đệm dựng text hiển thị
     uint32_t seen = 0;
@@ -220,6 +221,32 @@ void onSave(lv_event_t *)
     }
 }
 
+void updateInvLabel(void)
+{
+    if (v.inv_lbl) {
+        lv_label_set_text(v.inv_lbl, HCCUartBB::invert() ? "ĐẢO: BẬT" : "ĐẢO: TẮT");
+    }
+}
+
+void onInvert(lv_event_t *)
+{
+    HCCUartBB::setInvert(!HCCUartBB::invert());
+    updateInvLabel();
+    if (HCCUartBB::running()) {
+        // áp dụng ngay: chạy lại ở cùng baud với cực mới.
+        HCCUartBB::stop();
+        char err[96] = "";
+        if (HCCUartBB::start(BAUDS[s_baud_sel], err, sizeof(err))) {
+            setStatus(HCCUartBB::invert() ? "Đảo cực: BẬT, đang đọc" : "Đảo cực: TẮT, đang đọc", C_GREEN);
+            setRunLabel(true);
+        } else {
+            setStatus(err, C_RED);
+        }
+    } else {
+        setStatus(HCCUartBB::invert() ? "Đảo cực: BẬT (bấm BẮT ĐẦU)" : "Đảo cực: TẮT", C_MUTED);
+    }
+}
+
 void onDetect(lv_event_t *)
 {
     const uint32_t raw = HCCUartBB::detectBaud();
@@ -383,15 +410,24 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_set_pos(v.logtxt, 0, 0);
 
     // Hàng nút dưới.
-    const int fy = H - 64, fh = 48, gap = 14;
-    lv_obj_t *back = button(root, "BACK", 130, fh, C_BTN, onBack);
-    lv_obj_set_pos(back, M, fy);
-    lv_obj_t *det = button(root, "DÒ BAUD", 160, fh, lv_color_hex(0xF0A04B), onDetect);
-    lv_obj_set_pos(det, M + 130 + gap, fy);
-    lv_obj_t *clr = button(root, "XOÁ", 120, fh, lv_color_hex(0x7A4FD8), onClear);
-    lv_obj_set_pos(clr, M + 130 + gap + 160 + gap, fy);
-    lv_obj_t *sav = button(root, "LƯU SD", 150, fh, lv_color_hex(0x1E7A5A), onSave);
-    lv_obj_set_pos(sav, M + 130 + gap + 160 + gap + 120 + gap, fy);
+    const int fy = H - 64, fh = 48, gap = 12;
+    int bx = M;
+    lv_obj_t *back = button(root, "BACK", 110, fh, C_BTN, onBack);
+    lv_obj_set_pos(back, bx, fy);
+    bx += 110 + gap;
+    lv_obj_t *det = button(root, "DÒ BAUD", 150, fh, lv_color_hex(0xF0A04B), onDetect);
+    lv_obj_set_pos(det, bx, fy);
+    bx += 150 + gap;
+    lv_obj_t *inv = button(root, "ĐẢO: TẮT", 150, fh, lv_color_hex(0x2A6A8A), onInvert);
+    lv_obj_set_pos(inv, bx, fy);
+    v.inv_lbl = lv_obj_get_child(inv, 0);
+    updateInvLabel();
+    bx += 150 + gap;
+    lv_obj_t *clr = button(root, "XOÁ", 110, fh, lv_color_hex(0x7A4FD8), onClear);
+    lv_obj_set_pos(clr, bx, fy);
+    bx += 110 + gap;
+    lv_obj_t *sav = button(root, "LƯU SD", 140, fh, lv_color_hex(0x1E7A5A), onSave);
+    lv_obj_set_pos(sav, bx, fy);
 
     v.seen = HCCUartBB::serial() - 1;  // ép vẽ lần đầu
     v.timer = lv_timer_create(onTimer, 200, nullptr);

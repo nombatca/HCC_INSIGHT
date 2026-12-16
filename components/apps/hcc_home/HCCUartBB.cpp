@@ -48,6 +48,7 @@ uint32_t s_count = 0;  // số byte đang có (<= kRingBytes)
 volatile uint32_t s_serial = 0;
 volatile uint32_t s_total = 0;
 uint32_t s_baud = 115200;
+bool s_invert = false;
 
 inline void lock(void)
 {
@@ -172,6 +173,9 @@ bool start(uint32_t baud, char *err, size_t es)
     if (r == ESP_OK) {
         r = uart_set_pin(PORT, UART_PIN_NO_CHANGE, RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     }
+    if (r == ESP_OK) {
+        uart_set_line_inverse(PORT, s_invert ? UART_SIGNAL_RXD_INV : UART_SIGNAL_INV_DISABLE);
+    }
     if (r != ESP_OK) {
         uart_driver_delete(PORT);
         HCCRffe::releasePins();
@@ -210,6 +214,8 @@ void stop(void)
 bool running(void) { return s_running; }
 uint32_t baud(void) { return s_baud; }
 int rxPin(void) { return RX_PIN; }
+void setInvert(bool inv) { s_invert = inv; }
+bool invert(void) { return s_invert; }
 uint32_t serial(void) { return s_serial; }
 uint32_t totalBytes(void) { return s_total; }
 
@@ -316,6 +322,8 @@ uint32_t totalBytes(void) { return 0; }
 int readTail(char *, int) { return 0; }
 void clear(void) {}
 uint32_t detectBaud(void) { return 0; }
+void setInvert(bool) {}
+bool invert(void) { return false; }
 }  // namespace HCCUartBB
 
 #endif
