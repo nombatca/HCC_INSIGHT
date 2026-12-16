@@ -9,12 +9,16 @@
 #include "HCCRffe.hpp"
 #include "driver/gpio.h"
 #include "driver/uart.h"
+#include "esp_cpu.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_private/esp_clk.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "hcc_cores.h"
+#include "soc/gpio_reg.h"
+#include "soc/soc.h"
 
 #ifndef CONFIG_HCC_RFFE_SDATA_GPIO
 #define CONFIG_HCC_RFFE_SDATA_GPIO 3
@@ -238,6 +242,57 @@ void clear(void)
     unlock();
 }
 
+uint32_t detectBaud(void)
+{
+    if (RX_PIN < 0 || RX_PIN >= 32) {
+        return 0;
+    }
+    if (s_running) {
+        stop();  // cần đọc chân thô
+    }
+    if (!HCCRffe::claimPins()) {
+        return 0;
+    }
+    setDirReceive();
+    gpio_config_t ic = {};
+    ic.pin_bit_mask = 1ULL << RX_PIN;
+    ic.mode = GPIO_MODE_INPUT;
+    gpio_config(&ic);
+
+    const uint32_t m = 1u << RX_PIN;
+    const int cpu_hz = esp_clk_cpu_freq();
+    const uint32_t win = (uint32_t)((uint64_t)cpu_hz * 300 / 1000);  // ~300ms tính theo chu kỳ CPU
+    uint32_t min_delta = 0xFFFFFFFFu;
+    int edges = 0;
+    const uint32_t t0 = esp_cpu_get_cycle_count();
+    uint32_t last_edge = t0;
+    int last = (REG_READ(GPIO_IN_REG) & m) ? 1 : 0;
+    // Đo delta giữa các cạnh; cạnh ngắn nhất ~ 1 bit. Bị ngắt chen chỉ làm delta DÀI hơn nên min vẫn đúng.
+    while ((esp_cpu_get_cycle_count() - t0) < win) {
+        const int v = (REG_READ(GPIO_IN_REG) & m) ? 1 : 0;
+        if (v != last) {
+            const uint32_t now = esp_cpu_get_cycle_count();
+            const uint32_t d = now - last_edge;
+            if (d < min_delta) {
+                min_delta = d;
+            }
+            last_edge = now;
+            last = v;
+            ++edges;
+        }
+    }
+    HCCRffe::releasePins();
+
+    if (edges < 20 || min_delta == 0xFFFFFFFFu || min_delta < 4) {
+        return 0;  // không đủ tín hiệu / nhiễu
+    }
+    const double baud = (double)cpu_hz / (double)min_delta;  // 1 bit = min_delta chu kỳ
+    if (baud < 1200.0 || baud > 4000000.0) {
+        return 0;
+    }
+    return (uint32_t)(baud + 0.5);
+}
+
 }  // namespace HCCUartBB
 
 #else  // !ESP_PLATFORM (host)
@@ -260,6 +315,7 @@ uint32_t serial(void) { return 0; }
 uint32_t totalBytes(void) { return 0; }
 int readTail(char *, int) { return 0; }
 void clear(void) {}
+uint32_t detectBaud(void) { return 0; }
 }  // namespace HCCUartBB
 
 #endif

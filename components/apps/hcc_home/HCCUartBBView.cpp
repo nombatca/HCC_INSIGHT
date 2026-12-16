@@ -24,8 +24,9 @@ const lv_color_t C_WARN = lv_color_hex(0xF0A04B);
 const lv_color_t C_CYAN = lv_color_hex(0x35C2E0);
 const lv_color_t C_BTN = lv_color_hex(0x2A3A48);
 
-// Baud phổ biến cho log baseband; 115200 mặc định.
-const uint32_t BAUDS[] = {115200, 9600, 19200, 38400, 57600, 230400, 460800, 921600, 1500000, 3000000};
+// Baud phổ biến cho log baseband; 115200 mặc định. (Nút DÒ BAUD snap về danh sách này.)
+const uint32_t BAUDS[] = {115200, 9600,    19200,   38400,   57600,   230400, 460800,
+                          921600, 1000000, 1152000, 1500000, 2000000, 3000000};
 constexpr int NBAUD = sizeof(BAUDS) / sizeof(BAUDS[0]);
 constexpr int kTailShow = 4096;  // số ký tự cuối hiển thị trên màn
 
@@ -219,6 +220,40 @@ void onSave(lv_event_t *)
     }
 }
 
+void onDetect(lv_event_t *)
+{
+    const uint32_t raw = HCCUartBB::detectBaud();
+    if (raw == 0) {
+        setStatus("Không dò được baud (không đủ tín hiệu - kiểm dây/nguồn main)", C_RED);
+        setRunLabel(false);
+        return;
+    }
+    // Snap về baud chuẩn gần nhất trong danh sách (theo tỉ lệ).
+    int best = 0;
+    double bestr = 1e9;
+    for (int i = 0; i < NBAUD; ++i) {
+        const double b = (double)BAUDS[i];
+        const double r = raw > b ? raw / b : b / raw;
+        if (r < bestr) {
+            bestr = r;
+            best = i;
+        }
+    }
+    s_baud_sel = best;
+    if (v.baud_dd) {
+        lv_dropdown_set_selected(v.baud_dd, best);
+    }
+    char err[96] = "";
+    if (HCCUartBB::start(BAUDS[best], err, sizeof(err))) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "Dò ~%u -> %u baud, đang đọc", (unsigned)raw, (unsigned)BAUDS[best]);
+        setStatus(msg, C_GREEN);
+        setRunLabel(true);
+    } else {
+        setStatus(err, C_RED);
+    }
+}
+
 void doBack(void *)
 {
     s_back_pending = false;
@@ -349,12 +384,14 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     // Hàng nút dưới.
     const int fy = H - 64, fh = 48, gap = 14;
-    lv_obj_t *back = button(root, "BACK", 140, fh, C_BTN, onBack);
+    lv_obj_t *back = button(root, "BACK", 130, fh, C_BTN, onBack);
     lv_obj_set_pos(back, M, fy);
-    lv_obj_t *clr = button(root, "XOÁ", 140, fh, lv_color_hex(0x7A4FD8), onClear);
-    lv_obj_set_pos(clr, M + 140 + gap, fy);
+    lv_obj_t *det = button(root, "DÒ BAUD", 160, fh, lv_color_hex(0xF0A04B), onDetect);
+    lv_obj_set_pos(det, M + 130 + gap, fy);
+    lv_obj_t *clr = button(root, "XOÁ", 120, fh, lv_color_hex(0x7A4FD8), onClear);
+    lv_obj_set_pos(clr, M + 130 + gap + 160 + gap, fy);
     lv_obj_t *sav = button(root, "LƯU SD", 150, fh, lv_color_hex(0x1E7A5A), onSave);
-    lv_obj_set_pos(sav, M + 140 + gap + 140 + gap, fy);
+    lv_obj_set_pos(sav, M + 130 + gap + 160 + gap + 120 + gap, fy);
 
     v.seen = HCCUartBB::serial() - 1;  // ép vẽ lần đầu
     v.timer = lv_timer_create(onTimer, 200, nullptr);

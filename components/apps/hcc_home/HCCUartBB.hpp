@@ -34,4 +34,8 @@ int readTail(char *out, int cap);
 // Xoá vòng đệm log.
 void clear(void);
 
+// Tự dò baud: đo độ rộng xung ngắn nhất trên dây RX (~300ms) -> ước lượng baud (Hz). 0 nếu không đủ tín hiệu.
+// Tạm dừng UART nếu đang chạy để đọc chân thô; giao diện tự khởi động lại ở baud dò được.
+uint32_t detectBaud(void);
+
 }  // namespace HCCUartBB
