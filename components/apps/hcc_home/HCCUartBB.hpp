@@ -1,0 +1,37 @@
+/*
+ * HCCUartBB: đọc log UART của baseband (modem) iPhone qua cổng J-DEBUG.
+ *
+ * Tái dùng điểm tap mạch chuyển mức của RFFE: UART_BB_TXD nối vào dây SDATA (GPIO của RFFE, mặc định GPIO3),
+ * DIR của shifter để mức 0 = chiều nhận (1,8 V -> 3,3 V vào P4). Chỉ NHẬN (RX), không gửi. Mượn chân qua
+ * HCCRffe::claimPins() để không đụng RFFE/SPMI; trả lại khi stop().
+ *
+ * Byte nhận được đưa vào vòng đệm (PSRAM); giao diện lấy phần log mới nhất để hiển thị và lưu ra thẻ SD.
+ */
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+namespace HCCUartBB {
+
+// Bắt đầu đọc UART ở tốc độ baud. Trả false + err nếu lỗi (chân bận, hết RAM, không cài được driver).
+bool start(uint32_t baud, char *err, size_t err_size);
+
+// Dừng: xoá driver UART, trả chân cho RFFE. An toàn gọi nhiều lần.
+void stop(void);
+
+bool running(void);
+uint32_t baud(void);
+int rxPin(void);  // chân GPIO đang dùng làm RX (-1 nếu chưa cấu hình)
+
+// Tăng mỗi khi có byte mới -> giao diện biết để vẽ lại.
+uint32_t serial(void);
+uint32_t totalBytes(void);  // tổng số byte đã nhận từ lúc start/clear
+
+// Chép tối đa cap byte MỚI NHẤT (cũ -> mới) vào out. Trả số byte chép được.
+int readTail(char *out, int cap);
+
+// Xoá vòng đệm log.
+void clear(void);
+
+}  // namespace HCCUartBB

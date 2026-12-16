@@ -30,6 +30,7 @@ void hccMemoryReport(const char *where);
 #include "HCCLogicView.hpp"
 #include "HCCSpmiView.hpp"
 #include "HCCEepromView.hpp"
+#include "HCCUartBBView.hpp"
 LV_IMG_DECLARE(img_app_hcc_insight);
 LV_IMG_DECLARE(img_hcc_insight_bg);
 // Icon menu tu ve (cyan line-art) cho tung chuc nang
@@ -1189,7 +1190,7 @@ void HCCHome::showHome()
     tile(1, &icon_rffe,     "RFFE",               onRffeClicked);
     tile(2, &icon_usb,      "USB HUB",            onUSBClicked);
     tile(3, &icon_eeprom,   "EEPROM",             onEepromClicked);
-    tile(4, &icon_baseband, "BASEBAND",           onModuleClicked);
+    tile(4, &icon_baseband, "BASEBAND",           onUartBBClicked);
     tile(5, &icon_panic,    "PANIC & AI ANALYZE", onPanicClicked);
     tile(6, &icon_spmi,     "SPMI",               onSpmiClicked);
     tile(7, &icon_usbdisk,  "USB DISK",           onUsbDiskClicked);
@@ -2413,6 +2414,24 @@ void *HCCHome::i2cBusForScope(void *user)
 {
     HCCHome *app = static_cast<HCCHome *>(user);
     return app != nullptr ? static_cast<void *>(app->ensureI2CBus()) : nullptr;
+}
+
+// UART BASEBAND: đọc log UART modem qua cổng J-DEBUG (dùng tile BASEBAND).
+void HCCHome::onUartBBClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    // UART dùng dây SDATA (GPIO3); giải phóng bus i2c master (SCAN/EEPROM) nếu đang giữ 2/3 để tránh xung đột chân.
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCUartBBView::show(app->_screen, onBackClicked, app);
 }
 
 // EEPROM: trả bus theo hướng SCL/SDA yêu cầu (tự đảo khi dò không thấy chip).

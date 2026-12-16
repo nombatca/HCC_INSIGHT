@@ -1,0 +1,265 @@
+#include "HCCUartBB.hpp"
+
+#ifdef ESP_PLATFORM
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "HCCRffe.hpp"
+#include "driver/gpio.h"
+#include "driver/uart.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "hcc_cores.h"
+
+#ifndef CONFIG_HCC_RFFE_SDATA_GPIO
+#define CONFIG_HCC_RFFE_SDATA_GPIO 3
+#endif
+#ifndef CONFIG_HCC_RFFE_DIR_SCLK_GPIO
+#define CONFIG_HCC_RFFE_DIR_SCLK_GPIO -1
+#endif
+#ifndef CONFIG_HCC_RFFE_DIR_SDATA_GPIO
+#define CONFIG_HCC_RFFE_DIR_SDATA_GPIO -1
+#endif
+
+namespace HCCUartBB {
+
+namespace {
+
+const char *TAG = "HCCUartBB";
+constexpr uart_port_t PORT = UART_NUM_1;
+constexpr int RX_PIN = CONFIG_HCC_RFFE_SDATA_GPIO;  // dùng dây SDATA (mặc định GPIO3) qua mạch chuyển mức
+constexpr int kRingBytes = 16384;                   // vòng đệm log (PSRAM)
+
+SemaphoreHandle_t s_lock = nullptr;
+volatile bool s_running = false;
+volatile bool s_stop = false;
+uint8_t *s_ring = nullptr;
+uint32_t s_head = 0;   // vị trí ghi kế
+uint32_t s_count = 0;  // số byte đang có (<= kRingBytes)
+volatile uint32_t s_serial = 0;
+volatile uint32_t s_total = 0;
+uint32_t s_baud = 115200;
+
+inline void lock(void)
+{
+    if (s_lock) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+    }
+}
+inline void unlock(void)
+{
+    if (s_lock) {
+        xSemaphoreGive(s_lock);
+    }
+}
+
+void pushBytes(const uint8_t *d, int n)
+{
+    lock();
+    for (int i = 0; i < n; ++i) {
+        s_ring[s_head] = d[i];
+        s_head = (s_head + 1) % kRingBytes;
+        if (s_count < (uint32_t)kRingBytes) {
+            ++s_count;
+        }
+    }
+    s_total += (uint32_t)n;
+    ++s_serial;
+    unlock();
+}
+
+void readerTask(void *)
+{
+    uint8_t buf[256];
+    while (!s_stop) {
+        const int n = uart_read_bytes(PORT, buf, sizeof(buf), pdMS_TO_TICKS(50));
+        if (n > 0) {
+            pushBytes(buf, n);
+        }
+    }
+    s_running = false;
+    vTaskDelete(nullptr);
+}
+
+void setDirReceive(void)
+{
+    // DIR của mạch chuyển mức = mức 0 -> chiều nhận (1,8 V phía main -> 3,3 V vào P4).
+    uint64_t mask = 0;
+    if (CONFIG_HCC_RFFE_DIR_SCLK_GPIO >= 0) {
+        mask |= (1ULL << (CONFIG_HCC_RFFE_DIR_SCLK_GPIO & 63));
+    }
+    if (CONFIG_HCC_RFFE_DIR_SDATA_GPIO >= 0) {
+        mask |= (1ULL << (CONFIG_HCC_RFFE_DIR_SDATA_GPIO & 63));
+    }
+    if (mask == 0) {
+        return;
+    }
+    gpio_config_t dc = {};
+    dc.pin_bit_mask = mask;
+    dc.mode = GPIO_MODE_OUTPUT;
+    gpio_config(&dc);
+    if (CONFIG_HCC_RFFE_DIR_SCLK_GPIO >= 0) {
+        gpio_set_level((gpio_num_t)CONFIG_HCC_RFFE_DIR_SCLK_GPIO, 0);
+    }
+    if (CONFIG_HCC_RFFE_DIR_SDATA_GPIO >= 0) {
+        gpio_set_level((gpio_num_t)CONFIG_HCC_RFFE_DIR_SDATA_GPIO, 0);
+    }
+}
+
+}  // namespace
+
+bool start(uint32_t baud, char *err, size_t es)
+{
+    if (s_running) {
+        return true;
+    }
+    if (baud == 0) {
+        snprintf(err, es, "Baud không hợp lệ");
+        return false;
+    }
+    if (s_lock == nullptr) {
+        s_lock = xSemaphoreCreateMutex();
+        if (s_lock == nullptr) {
+            snprintf(err, es, "Hết RAM (mutex)");
+            return false;
+        }
+    }
+    if (s_ring == nullptr) {
+        s_ring = (uint8_t *)heap_caps_malloc(kRingBytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (s_ring == nullptr) {
+            s_ring = (uint8_t *)malloc(kRingBytes);
+        }
+        if (s_ring == nullptr) {
+            snprintf(err, es, "Hết RAM cho bộ đệm log");
+            return false;
+        }
+    }
+    if (RX_PIN < 0) {
+        snprintf(err, es, "Chưa cấu hình chân RX");
+        return false;
+    }
+    if (!HCCRffe::claimPins()) {
+        snprintf(err, es, "Chân SDATA đang bận (RFFE/SPMI)");
+        return false;
+    }
+
+    setDirReceive();
+
+    uart_config_t uc = {};
+    uc.baud_rate = (int)baud;
+    uc.data_bits = UART_DATA_8_BITS;
+    uc.parity = UART_PARITY_DISABLE;
+    uc.stop_bits = UART_STOP_BITS_1;
+    uc.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uc.source_clk = UART_SCLK_DEFAULT;
+
+    esp_err_t r = uart_driver_install(PORT, 4096, 0, 0, nullptr, 0);
+    if (r != ESP_OK) {
+        HCCRffe::releasePins();
+        snprintf(err, es, "uart_driver_install: %s", esp_err_to_name(r));
+        return false;
+    }
+    r = uart_param_config(PORT, &uc);
+    if (r == ESP_OK) {
+        r = uart_set_pin(PORT, UART_PIN_NO_CHANGE, RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    }
+    if (r != ESP_OK) {
+        uart_driver_delete(PORT);
+        HCCRffe::releasePins();
+        snprintf(err, es, "Cấu hình UART lỗi: %s", esp_err_to_name(r));
+        return false;
+    }
+
+    s_baud = baud;
+    s_stop = false;
+    s_running = true;
+    if (xTaskCreatePinnedToCore(readerTask, "hcc_uartbb", 4096, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
+        s_running = false;
+        uart_driver_delete(PORT);
+        HCCRffe::releasePins();
+        snprintf(err, es, "Không tạo được task đọc");
+        return false;
+    }
+    ESP_LOGI(TAG, "UART baseband bắt đầu: RX=GPIO%d, baud=%u", RX_PIN, (unsigned)baud);
+    return true;
+}
+
+void stop(void)
+{
+    if (!s_running) {
+        return;
+    }
+    s_stop = true;
+    for (int i = 0; i < 30 && s_running; ++i) {
+        vTaskDelay(pdMS_TO_TICKS(10));  // chờ task đọc thoát
+    }
+    uart_driver_delete(PORT);
+    HCCRffe::releasePins();
+    ESP_LOGI(TAG, "UART baseband dừng (tổng %u byte)", (unsigned)s_total);
+}
+
+bool running(void) { return s_running; }
+uint32_t baud(void) { return s_baud; }
+int rxPin(void) { return RX_PIN; }
+uint32_t serial(void) { return s_serial; }
+uint32_t totalBytes(void) { return s_total; }
+
+int readTail(char *out, int cap)
+{
+    if (out == nullptr || cap <= 0) {
+        return 0;
+    }
+    lock();
+    int n = (int)s_count;
+    if (n > cap) {
+        n = cap;
+    }
+    // n byte mới nhất kết thúc tại s_head: bắt đầu tại (s_head - n) vòng.
+    const uint32_t start = (s_head + (uint32_t)kRingBytes - (uint32_t)n) % kRingBytes;
+    for (int i = 0; i < n; ++i) {
+        out[i] = (char)s_ring[(start + (uint32_t)i) % kRingBytes];
+    }
+    unlock();
+    return n;
+}
+
+void clear(void)
+{
+    lock();
+    s_head = 0;
+    s_count = 0;
+    s_total = 0;
+    ++s_serial;
+    unlock();
+}
+
+}  // namespace HCCUartBB
+
+#else  // !ESP_PLATFORM (host)
+
+#include <string.h>
+
+namespace HCCUartBB {
+bool start(uint32_t, char *err, size_t es)
+{
+    if (err && es) {
+        snprintf(err, es, "Chỉ chạy trên phần cứng");
+    }
+    return false;
+}
+void stop(void) {}
+bool running(void) { return false; }
+uint32_t baud(void) { return 0; }
+int rxPin(void) { return -1; }
+uint32_t serial(void) { return 0; }
+uint32_t totalBytes(void) { return 0; }
+int readTail(char *, int) { return 0; }
+void clear(void) {}
+}  // namespace HCCUartBB
+
+#endif

@@ -1,0 +1,367 @@
+#include "HCCUartBBView.hpp"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include "HCCEeprom.hpp"   // saveBufferToSd (lưu log ra thẻ SD)
+#include "HCCLayout.hpp"
+#include "HCCUartBB.hpp"
+#include "bsp/esp32_p4_wifi6_touch_lcd_7b.h"  // BSP_SD_MOUNT_POINT
+
+namespace HCCUartBBView {
+
+namespace {
+
+const lv_color_t C_BG = lv_color_hex(0x101820);
+const lv_color_t C_PANEL = lv_color_hex(0x0A1016);
+const lv_color_t C_TEXT = lv_color_hex(0xFFFFFF);
+const lv_color_t C_MUTED = lv_color_hex(0xB8C5CF);
+const lv_color_t C_GREEN = lv_color_hex(0x3DDC84);
+const lv_color_t C_RED = lv_color_hex(0xFF5A5A);
+const lv_color_t C_WARN = lv_color_hex(0xF0A04B);
+const lv_color_t C_CYAN = lv_color_hex(0x35C2E0);
+const lv_color_t C_BTN = lv_color_hex(0x2A3A48);
+
+// Baud phổ biến cho log baseband; 115200 mặc định.
+const uint32_t BAUDS[] = {115200, 9600, 19200, 38400, 57600, 230400, 460800, 921600, 1500000, 3000000};
+constexpr int NBAUD = sizeof(BAUDS) / sizeof(BAUDS[0]);
+constexpr int kTailShow = 4096;  // số ký tự cuối hiển thị trên màn
+
+struct View {
+    lv_obj_t *root = nullptr;
+    lv_obj_t *baud_dd = nullptr;
+    lv_obj_t *run_btn = nullptr;
+    lv_obj_t *run_lbl = nullptr;
+    lv_obj_t *status = nullptr;
+    lv_obj_t *logbox = nullptr;
+    lv_obj_t *logtxt = nullptr;
+    lv_timer_t *timer = nullptr;
+    char *buf = nullptr;  // bộ đệm dựng text hiển thị
+    uint32_t seen = 0;
+    int baud_sel = 0;
+};
+
+View v;
+int s_baud_sel = 0;  // nhớ giữa các lần mở
+lv_event_cb_t s_back_cb = nullptr;
+void *s_back_user = nullptr;
+bool s_back_pending = false;
+
+lv_obj_t *label(lv_obj_t *parent, const char *t, const lv_font_t *f, lv_color_t c)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_label_set_text(l, t);
+    lv_obj_set_style_text_font(l, f, 0);
+    lv_obj_set_style_text_color(l, c, 0);
+    return l;
+}
+
+lv_obj_t *button(lv_obj_t *parent, const char *t, int w, int h, lv_color_t bg, lv_event_cb_t cb)
+{
+    lv_obj_t *b = lv_btn_create(parent);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_bg_color(b, bg, 0);
+    lv_obj_set_style_radius(b, 10, 0);
+    lv_obj_set_style_shadow_width(b, 0, 0);
+    lv_obj_t *l = label(b, t, &lv_font_be_vietnam_18, C_TEXT);
+    lv_obj_center(l);
+    if (cb) {
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    }
+    return b;
+}
+
+void setStatus(const char *t, lv_color_t c)
+{
+    if (v.status) {
+        lv_label_set_text(v.status, t);
+        lv_obj_set_style_text_color(v.status, c, 0);
+    }
+}
+
+void setRunLabel(bool running)
+{
+    if (v.run_lbl) {
+        lv_label_set_text(v.run_lbl, running ? "DỪNG" : "BẮT ĐẦU");
+    }
+    if (v.run_btn) {
+        lv_obj_set_style_bg_color(v.run_btn, running ? C_RED : lv_color_hex(0x1FA9D6), 0);
+    }
+}
+
+// Đọc phần log mới nhất, lọc ký tự in được, hiện lên và cuộn xuống đáy.
+void refreshLog(void)
+{
+    if (v.logtxt == nullptr || v.buf == nullptr) {
+        return;
+    }
+    const int n = HCCUartBB::readTail(v.buf, kTailShow);
+    int w = 0;
+    for (int i = 0; i < n; ++i) {
+        const unsigned char ch = (unsigned char)v.buf[i];
+        if (ch == '\n') {
+            v.buf[w++] = '\n';
+        } else if (ch == '\t') {
+            v.buf[w++] = ' ';
+        } else if (ch == '\r') {
+            // bỏ
+        } else if (ch >= 0x20 && ch <= 0x7E) {
+            v.buf[w++] = (char)ch;
+        } else {
+            v.buf[w++] = '.';  // byte nhị phân -> chấm
+        }
+    }
+    v.buf[w] = '\0';
+    lv_label_set_text(v.logtxt, w ? v.buf : "(chưa có dữ liệu)");
+    lv_obj_scroll_to_y(v.logbox, LV_COORD_MAX, LV_ANIM_OFF);  // cuộn xuống đáy (LVGL tự kẹp)
+}
+
+void onTimer(lv_timer_t *)
+{
+    if (v.root == nullptr) {
+        return;
+    }
+    const bool run = HCCUartBB::running();
+    setRunLabel(run);
+    const uint32_t s = HCCUartBB::serial();
+    if (s != v.seen) {
+        v.seen = s;
+        refreshLog();
+    }
+    if (run && v.status) {
+        char b[64];
+        snprintf(b, sizeof(b), "Đang đọc @ %u baud  -  %u byte", (unsigned)HCCUartBB::baud(),
+                 (unsigned)HCCUartBB::totalBytes());
+        setStatus(b, C_GREEN);
+    }
+}
+
+void onRun(lv_event_t *)
+{
+    if (HCCUartBB::running()) {
+        HCCUartBB::stop();
+        setRunLabel(false);
+        setStatus("Đã dừng", C_MUTED);
+        return;
+    }
+    char err[96] = "";
+    if (!HCCUartBB::start(BAUDS[s_baud_sel], err, sizeof(err))) {
+        setStatus(err[0] ? err : "Không bắt đầu được", C_RED);
+        return;
+    }
+    setRunLabel(true);
+    setStatus("Đang đọc...", C_GREEN);
+}
+
+void onBaud(lv_event_t *e)
+{
+    s_baud_sel = (int)lv_dropdown_get_selected(lv_event_get_target(e));
+    if (s_baud_sel < 0 || s_baud_sel >= NBAUD) {
+        s_baud_sel = 0;
+    }
+    if (HCCUartBB::running()) {
+        // Đổi baud: dừng rồi chạy lại ở baud mới.
+        HCCUartBB::stop();
+        char err[96] = "";
+        if (HCCUartBB::start(BAUDS[s_baud_sel], err, sizeof(err))) {
+            setStatus("Đổi baud, đang đọc...", C_GREEN);
+        } else {
+            setStatus(err, C_RED);
+        }
+    }
+}
+
+void onClear(lv_event_t *)
+{
+    HCCUartBB::clear();
+    refreshLog();
+    setStatus("Đã xoá log", C_MUTED);
+}
+
+void onSave(lv_event_t *)
+{
+    const int cap = 16384;
+    char *big = (char *)malloc(cap);
+    if (big == nullptr) {
+        setStatus("Hết RAM để lưu", C_RED);
+        return;
+    }
+    const int n = HCCUartBB::readTail(big, cap);
+    if (n <= 0) {
+        free(big);
+        setStatus("Chưa có log để lưu", C_WARN);
+        return;
+    }
+    // Chọn tên file chưa tồn tại: bblog_NNN.txt ở gốc thẻ SD.
+    char name[40] = "";
+    for (int k = 0; k < 1000; ++k) {
+        char path[80];
+        snprintf(path, sizeof(path), "%s/bblog_%03d.txt", BSP_SD_MOUNT_POINT, k);
+        struct stat st;
+        if (stat(path, &st) != 0) {
+            snprintf(name, sizeof(name), "bblog_%03d.txt", k);
+            break;
+        }
+    }
+    if (name[0] == '\0') {
+        snprintf(name, sizeof(name), "bblog.txt");
+    }
+    const esp_err_t r = HCCEeprom::saveBufferToSd(name, (const uint8_t *)big, (size_t)n);
+    free(big);
+    if (r == ESP_OK) {
+        char b[80];
+        snprintf(b, sizeof(b), "Đã lưu %d byte -> /%s", n, name);
+        setStatus(b, C_GREEN);
+    } else {
+        setStatus("Lưu thẻ SD lỗi", C_RED);
+    }
+}
+
+void doBack(void *)
+{
+    s_back_pending = false;
+    if (s_back_cb == nullptr) {
+        return;
+    }
+    lv_event_t ev = {};
+    ev.user_data = s_back_user;
+    s_back_cb(&ev);
+}
+
+void onBack(lv_event_t *)
+{
+    if (s_back_pending) {
+        return;
+    }
+    s_back_pending = true;
+    lv_indev_t *in = lv_indev_get_act();
+    if (in) {
+        lv_indev_wait_release(in);
+    }
+    lv_async_call(doBack, nullptr);
+}
+
+void onRootDeleted(lv_event_t *)
+{
+    HCCUartBB::stop();  // trả chân cho RFFE, xoá driver UART
+    if (v.timer) {
+        lv_timer_del(v.timer);
+    }
+    free(v.buf);
+    v = View();
+}
+
+}  // namespace
+
+void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
+{
+    if (v.root) {
+        lv_obj_del(v.root);
+    }
+    s_back_cb = back_cb;
+    s_back_user = back_user;
+    s_back_pending = false;
+
+    lv_obj_set_style_bg_color(screen, C_BG, 0);
+    lv_obj_t *root = lv_obj_create(screen);
+    v.root = root;
+    v.baud_sel = s_baud_sel;
+    lv_obj_remove_style_all(root);
+    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_clear_flag(root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(root, onRootDeleted, LV_EVENT_DELETE, nullptr);
+    lv_obj_update_layout(root);
+    lv_coord_t W = lv_obj_get_width(root), H = HCCLayout::usableHeight(root, 520);
+    if (W < 600 || W > 1280) {
+        W = 1024;
+    }
+    if (H < 360 || H > 800) {
+        H = 520;
+    }
+    const int M = 24;
+    const int CW = W - 2 * M;
+
+    v.buf = (char *)malloc(kTailShow + 1);
+
+    lv_obj_t *t = label(root, "UART BASEBAND", &lv_font_be_vietnam_28, C_TEXT);
+    lv_obj_set_pos(t, M, 10);
+
+    char sub[160];
+    snprintf(sub, sizeof(sub),
+             "UART_BB_TXD -> dây SDATA GPIO%d (qua mạch chuyển mức 1,8V, chiều nhận) + GND chung. Chỉ đọc (RX).",
+             HCCUartBB::rxPin());
+    lv_obj_t *lp = label(root, sub, &lv_font_be_vietnam_14, C_MUTED);
+    lv_obj_set_pos(lp, M, 50);
+
+    // Hàng điều khiển.
+    const int cy = 84, ch = 46;
+    v.baud_dd = lv_dropdown_create(root);
+    static char opts[160];
+    int m = 0;
+    for (int i = 0; i < NBAUD; ++i) {
+        m += snprintf(opts + m, sizeof(opts) - m, "%s%u", i ? "\n" : "", (unsigned)BAUDS[i]);
+    }
+    lv_dropdown_set_options(v.baud_dd, opts);
+    lv_dropdown_set_selected(v.baud_dd, s_baud_sel);
+    lv_obj_set_size(v.baud_dd, 170, ch);
+    lv_obj_set_pos(v.baud_dd, M, cy);
+    lv_obj_set_style_text_font(v.baud_dd, &lv_font_be_vietnam_18, 0);
+    lv_obj_set_style_bg_color(v.baud_dd, C_BTN, 0);
+    lv_obj_set_style_text_color(v.baud_dd, C_TEXT, 0);
+    lv_obj_set_style_border_width(v.baud_dd, 0, 0);
+    lv_obj_add_event_cb(v.baud_dd, onBaud, LV_EVENT_VALUE_CHANGED, nullptr);
+
+    const int run_x = M + 170 + 14;
+    v.run_btn = lv_btn_create(root);
+    lv_obj_set_size(v.run_btn, 150, ch);
+    lv_obj_set_pos(v.run_btn, run_x, cy);
+    lv_obj_set_style_radius(v.run_btn, 10, 0);
+    lv_obj_set_style_shadow_width(v.run_btn, 0, 0);
+    lv_obj_add_event_cb(v.run_btn, onRun, LV_EVENT_CLICKED, nullptr);
+    v.run_lbl = label(v.run_btn, "BẮT ĐẦU", &lv_font_be_vietnam_18, C_TEXT);
+    lv_obj_center(v.run_lbl);
+    setRunLabel(false);
+
+    const int st_x = run_x + 150 + 18;
+    v.status = label(root, "Sẵn sàng", &lv_font_be_vietnam_16, C_MUTED);
+    lv_obj_set_width(v.status, W - M - st_x);
+    lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(v.status, st_x, cy + (ch - 20) / 2);
+
+    // Khung log (cuộn được).
+    const int ly = cy + ch + 14;
+    const int lh = (H - 78) - ly;
+    v.logbox = lv_obj_create(root);
+    lv_obj_remove_style_all(v.logbox);
+    lv_obj_set_pos(v.logbox, M, ly);
+    lv_obj_set_size(v.logbox, CW, lh);
+    lv_obj_set_style_bg_color(v.logbox, C_PANEL, 0);
+    lv_obj_set_style_bg_opa(v.logbox, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(v.logbox, 10, 0);
+    lv_obj_set_style_pad_all(v.logbox, 10, 0);
+    lv_obj_set_scroll_dir(v.logbox, LV_DIR_VER);
+    v.logtxt = label(v.logbox, "(chưa có dữ liệu)", &lv_font_be_vietnam_16, C_CYAN);
+    lv_obj_set_width(v.logtxt, CW - 20);
+    lv_label_set_long_mode(v.logtxt, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(v.logtxt, 0, 0);
+
+    // Hàng nút dưới.
+    const int fy = H - 64, fh = 48, gap = 14;
+    lv_obj_t *back = button(root, "BACK", 140, fh, C_BTN, onBack);
+    lv_obj_set_pos(back, M, fy);
+    lv_obj_t *clr = button(root, "XOÁ", 140, fh, lv_color_hex(0x7A4FD8), onClear);
+    lv_obj_set_pos(clr, M + 140 + gap, fy);
+    lv_obj_t *sav = button(root, "LƯU SD", 150, fh, lv_color_hex(0x1E7A5A), onSave);
+    lv_obj_set_pos(sav, M + 140 + gap + 140 + gap, fy);
+
+    v.seen = HCCUartBB::serial() - 1;  // ép vẽ lần đầu
+    v.timer = lv_timer_create(onTimer, 200, nullptr);
+    refreshLog();
+    if (HCCUartBB::running()) {
+        setRunLabel(true);
+    }
+}
+
+}  // namespace HCCUartBBView
