@@ -87,7 +87,12 @@ void readerTask(void *)
             pushBytes(buf, n);
         }
     }
-    s_running = false;
+    // TỰ DỌN trong chính task đọc (không để stop() ở luồng khác gọi uart_driver_delete đồng thời -> hỏng
+    // spinlock/khoá khi hai luồng cùng teardown). stop() chỉ ra lệnh dừng và chờ s_running = false.
+    uart_driver_delete(PORT);
+    HCCRffe::releasePins();
+    ESP_LOGI(TAG, "UART baseband dừng (tổng %u byte)", (unsigned)s_total);
+    s_running = false;  // đặt SAU cùng để stop() biết đã dọn xong
     vTaskDelete(nullptr);
 }
 
@@ -186,7 +191,7 @@ bool start(uint32_t baud, char *err, size_t es)
     s_baud = baud;
     s_stop = false;
     s_running = true;
-    if (xTaskCreatePinnedToCore(readerTask, "hcc_uartbb", 4096, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
+    if (xTaskCreatePinnedToCore(readerTask, "hcc_uartbb", 6144, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
         s_running = false;
         uart_driver_delete(PORT);
         HCCRffe::releasePins();
@@ -203,12 +208,10 @@ void stop(void)
         return;
     }
     s_stop = true;
-    for (int i = 0; i < 30 && s_running; ++i) {
-        vTaskDelay(pdMS_TO_TICKS(10));  // chờ task đọc thoát
+    // Chờ task đọc tự dọn (xoá driver + trả chân) rồi đặt s_running = false. Không teardown ở đây.
+    for (int i = 0; i < 80 && s_running; ++i) {
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
-    uart_driver_delete(PORT);
-    HCCRffe::releasePins();
-    ESP_LOGI(TAG, "UART baseband dừng (tổng %u byte)", (unsigned)s_total);
 }
 
 bool running(void) { return s_running; }
