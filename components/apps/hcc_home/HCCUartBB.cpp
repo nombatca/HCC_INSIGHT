@@ -23,6 +23,9 @@
 #ifndef CONFIG_HCC_RFFE_SDATA_GPIO
 #define CONFIG_HCC_RFFE_SDATA_GPIO 3
 #endif
+#ifndef CONFIG_HCC_RFFE_SCLK_GPIO
+#define CONFIG_HCC_RFFE_SCLK_GPIO 2
+#endif
 #ifndef CONFIG_HCC_RFFE_DIR_SCLK_GPIO
 #define CONFIG_HCC_RFFE_DIR_SCLK_GPIO -1
 #endif
@@ -37,6 +40,7 @@ namespace {
 const char *TAG = "HCCUartBB";
 constexpr uart_port_t PORT = UART_NUM_1;
 constexpr int RX_PIN = CONFIG_HCC_RFFE_SDATA_GPIO;  // dùng dây SDATA (mặc định GPIO3) qua mạch chuyển mức
+constexpr int TX_PIN = CONFIG_HCC_RFFE_SCLK_GPIO;   // dùng dây SCLK (mặc định GPIO2), chiều phát (DIR_SCLK=1)
 constexpr int kRingBytes = 16384;                   // vòng đệm log (PSRAM)
 
 SemaphoreHandle_t s_lock = nullptr;
@@ -121,6 +125,15 @@ void setDirReceive(void)
     }
 }
 
+// Đặt kênh SCLK (TX) sang chiều PHÁT: DIR_SCLK = 1 -> P4 đẩy ra bus (3,3V -> 1,8V tới AP_UART_RXD).
+// Gọi SAU khi UART đã nắm chân GPIO2 (idle mức cao) để không tạo xung start giả.
+void setTxDrive(void)
+{
+    if (CONFIG_HCC_RFFE_DIR_SCLK_GPIO >= 0) {
+        gpio_set_level((gpio_num_t)CONFIG_HCC_RFFE_DIR_SCLK_GPIO, 1);
+    }
+}
+
 }  // namespace
 
 bool start(uint32_t baud, char *err, size_t es)
@@ -176,7 +189,8 @@ bool start(uint32_t baud, char *err, size_t es)
     }
     r = uart_param_config(PORT, &uc);
     if (r == ESP_OK) {
-        r = uart_set_pin(PORT, UART_PIN_NO_CHANGE, RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+        // TX = GPIO2 (kênh SCLK) để gửi lệnh vào AP_UART_RXD; RX = GPIO3 (SDATA).
+        r = uart_set_pin(PORT, TX_PIN, RX_PIN, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     }
     if (r == ESP_OK) {
         uart_set_line_inverse(PORT, s_invert ? UART_SIGNAL_RXD_INV : UART_SIGNAL_INV_DISABLE);
@@ -187,6 +201,9 @@ bool start(uint32_t baud, char *err, size_t es)
         snprintf(err, es, "Cấu hình UART lỗi: %s", esp_err_to_name(r));
         return false;
     }
+
+    // UART đã giữ GPIO2 ở mức cao (idle); giờ cho shifter đẩy ra bus.
+    setTxDrive();
 
     s_baud = baud;
     s_stop = false;
@@ -221,6 +238,17 @@ void setInvert(bool inv) { s_invert = inv; }
 bool invert(void) { return s_invert; }
 uint32_t serial(void) { return s_serial; }
 uint32_t totalBytes(void) { return s_total; }
+
+int sendText(const char *s)
+{
+    if (!s_running || s == nullptr || s[0] == '\0') {
+        return 0;
+    }
+    int n = (int)strlen(s);
+    int w = uart_write_bytes(PORT, s, n);  // đẩy ra GPIO2 -> shifter -> AP_UART_RXD
+    ESP_LOGI(TAG, "Gửi %d byte ra TX", w);
+    return w;
+}
 
 int readTail(char *out, int cap)
 {
@@ -323,6 +351,7 @@ int rxPin(void) { return -1; }
 uint32_t serial(void) { return 0; }
 uint32_t totalBytes(void) { return 0; }
 int readTail(char *, int) { return 0; }
+int sendText(const char *) { return 0; }
 void clear(void) {}
 uint32_t detectBaud(void) { return 0; }
 void setInvert(bool) {}

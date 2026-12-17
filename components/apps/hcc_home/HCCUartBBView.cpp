@@ -201,6 +201,16 @@ void onClear(lv_event_t *)
     setStatus("Đã xoá log", C_MUTED);
 }
 
+void onSend(lv_event_t *)
+{
+    if (!HCCUartBB::running()) {
+        setStatus("Bấm BẮT ĐẦU trước khi gửi", C_WARN);
+        return;
+    }
+    int w = HCCUartBB::sendText("\r");  // gửi Enter (CR) vào AP_UART_RXD
+    setStatus(w > 0 ? "Đã gửi Enter (CR) -> RXD" : "Gửi thất bại", w > 0 ? C_GREEN : C_RED);
+}
+
 void onSave(lv_event_t *)
 {
     const int cap = 16384;
@@ -383,9 +393,9 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_t *t = label(root, "UART BASEBAND", &lv_font_be_vietnam_28, C_TEXT);
     lv_obj_set_pos(t, M, 10);
 
-    char sub[160];
+    char sub[200];
     snprintf(sub, sizeof(sub),
-             "UART_BB_TXD -> dây SDATA GPIO%d (qua mạch chuyển mức 1,8V, chiều nhận) + GND chung. Chỉ đọc (RX).",
+             "TXD->SDATA GPIO%d (nhận). RXD->SCLK GPIO2 (gửi, nút GỬI CR). Qua shifter 1,8V + GND chung.",
              HCCUartBB::rxPin());
     lv_obj_t *lp = label(root, sub, &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_pos(lp, M, 50);
@@ -466,6 +476,9 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     bx += 100 + gap;
     lv_obj_t *sav = button(root, "LƯU SD", 140, fh, lv_color_hex(0x1E7A5A), onSave);
     lv_obj_set_pos(sav, bx, fy);
+    bx += 140 + gap;
+    lv_obj_t *snd = button(root, "GỬI CR", 130, fh, lv_color_hex(0x2A6A8A), onSend);
+    lv_obj_set_pos(snd, bx, fy);
 
     v.seen = HCCUartBB::serial() - 1;  // ép vẽ lần đầu
     v.timer = lv_timer_create(onTimer, 200, nullptr);
