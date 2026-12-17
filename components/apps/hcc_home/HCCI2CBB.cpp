@@ -113,8 +113,8 @@ int readBit(void)
     sdaRelease();
     delayHalf();
     sclHighWait();
+    delayHalf();        // đọc ở CUỐI nhịp SCL cao -> SDA đủ thời gian lên (tránh ACK giả do pull-up chậm)
     const int b = sdaRead();
-    delayHalf();
     sclLow();
     return b;
 }
@@ -212,12 +212,27 @@ void end(void)
     s_begun = false;
 }
 
+bool busIdle(void)
+{
+    sdaRelease();
+    lineRelease(s_scl, s_dir_scl);
+    esp_rom_delay_us(s_half_us * 2);
+    return lineRead(s_sda) == 1 && lineRead(s_scl) == 1;
+}
+
 bool probe(uint8_t addr7)
 {
-    i2cStart();
-    const bool ack = writeByte((uint8_t)((addr7 << 1) | 0));
-    i2cStop();
-    return ack;
+    // Yêu cầu ACK 2 lần liên tiếp -> lọc ACK giả (nhiễu, pull-up chậm, bus đang có master khác).
+    for (int t = 0; t < 2; ++t) {
+        i2cStart();
+        const bool ack = writeByte((uint8_t)((addr7 << 1) | 0));
+        i2cStop();
+        if (!ack) {
+            return false;
+        }
+        esp_rom_delay_us(s_half_us);
+    }
+    return true;
 }
 
 bool writeMem(uint8_t addr7, const uint8_t *prefix, int nprefix, const uint8_t *data, int ndata)
@@ -272,6 +287,7 @@ bool begin(char *err, size_t es)
     return false;
 }
 void end(void) {}
+bool busIdle(void) { return false; }
 bool probe(uint8_t) { return false; }
 bool writeMem(uint8_t, const uint8_t *, int, const uint8_t *, int) { return false; }
 bool readMem(uint8_t, const uint8_t *, int, uint8_t *, int) { return false; }

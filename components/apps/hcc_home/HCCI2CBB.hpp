@@ -25,7 +25,11 @@ bool swap(void);
 bool begin(char *err, size_t err_size);
 void end(void);  // nhả bus (DIR=0), trả chân cho RFFE
 
-// Dò 1 địa chỉ 7-bit: START, addr|W, đọc ACK, STOP. true nếu có ACK.
+// Bus có rảnh không: nhả cả SCL/SDA, true nếu cả hai lên mức cao (có pull-up, không bị giữ thấp).
+// Gọi sau begin(). SDA/SCL kẹt thấp -> mọi địa chỉ sẽ ACK giả.
+bool busIdle(void);
+
+// Dò 1 địa chỉ 7-bit: START, addr|W, đọc ACK, STOP. Yêu cầu ACK 2 lần liên tiếp -> lọc ACK giả do nhiễu.
 bool probe(uint8_t addr7);
 
 // Ghi: START, addr|W, [prefix...], [data...], STOP. true nếu mọi byte được ACK.

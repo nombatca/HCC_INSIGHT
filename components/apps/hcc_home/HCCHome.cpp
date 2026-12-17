@@ -3383,12 +3383,18 @@ void HCCHome::performScan()
     char err[32] = "";
     int found = 0;
     bool bus_ok = false;
+    bool idle_ok = false;
     for (int sw = 0; sw < 2 && found == 0; ++sw) {
         HCCI2CBB::setSwap(sw != 0);
         if (!HCCI2CBB::begin(err, sizeof(err))) {
             continue;
         }
         bus_ok = true;
+        if (!HCCI2CBB::busIdle()) {
+            HCCI2CBB::end();  // SDA/SCL bị giữ thấp -> scan sẽ toàn ACK giả; thử hướng kia
+            continue;
+        }
+        idle_ok = true;
         found = 0;
         size_t len = 0;
         _scan_result[0] = '\0';
@@ -3409,6 +3415,13 @@ void HCCHome::performScan()
 
     if (!bus_ok) {
         snprintf(_scan_status, sizeof(_scan_status), "Chân I2C đang bận (RFFE/SPMI)");
+        return;
+    }
+    if (!idle_ok) {
+        snprintf(_scan_result, sizeof(_scan_result),
+                 "SDA/SCL bị GIỮ MỨC THẤP ở cả 2 chiều.\nNguyên nhân: thiếu/yếu điện trở kéo lên phía bus, VCCB "
+                 "sai áp, hoặc có master khác đang chiếm bus. Kết quả scan sẽ toàn ACK giả nên đã bỏ qua.");
+        snprintf(_scan_status, sizeof(_scan_status), "Bus bị giữ thấp - không scan");
         return;
     }
     if (found == 0) {
