@@ -297,6 +297,9 @@ struct View {
     uint32_t confirm_tick = 0;
     std::string log_text;
     int log_lines = 0;
+    lv_obj_t *save_dialog = nullptr;  // hộp đặt tên file khi SAO LƯU
+    lv_obj_t *save_input = nullptr;
+    lv_obj_t *save_kb = nullptr;
 };
 
 View v;
@@ -803,6 +806,142 @@ void nextBackupName(char *out, size_t n)
     }
 }
 
+// Chuẩn hoá tên người dùng gõ -> "eeprom/<tên>.bin" (bỏ khoảng trắng thừa,
+// thêm thư mục eeprom/ và đuôi .bin nếu thiếu). Rỗng -> tên tự sinh.
+void normalizeSaveName(std::string &nm)
+{
+    while (!nm.empty() && (nm.back() == ' ' || nm.back() == '\t')) nm.pop_back();
+    while (!nm.empty() && (nm.front() == ' ' || nm.front() == '\t')) nm.erase(nm.begin());
+    if (nm.empty()) {
+        char a[64];
+        nextBackupName(a, sizeof(a));
+        nm = a;
+        return;
+    }
+    while (!nm.empty() && nm.front() == '/') nm.erase(nm.begin());
+    if (nm.rfind("eeprom/", 0) != 0) nm = std::string("eeprom/") + nm;
+    if (nm.size() < 4 || strcasecmp(nm.c_str() + nm.size() - 4, ".bin") != 0) nm += ".bin";
+}
+
+void closeSaveDialog(void)
+{
+    if (v.save_dialog) lv_obj_del(v.save_dialog);
+    v.save_dialog = nullptr;
+    v.save_input = nullptr;
+    v.save_kb = nullptr;
+}
+
+std::string s_save_pending;   // tên đã chuẩn hoá, chờ async áp dụng
+bool s_save_busy = false;     // chặn kích hoạt kép (bấm LƯU + Enter bàn phím)
+
+// Chạy ngoài ngữ cảnh sự kiện: an toàn khi xoá hộp (và bàn phím vừa phát sự kiện).
+void doSaveApply(void *)
+{
+    closeSaveDialog();
+    std::string nm = s_save_pending;
+    s_save_busy = false;
+    if (!v.root) return;     // view đã đóng trước khi async chạy
+    if (nm.empty()) return;  // HUỶ
+    if (startJob(OP_SAVE, nm.c_str())) {
+        addLog("Sao lưu -> /%s...", nm.c_str());
+    }
+}
+
+void onSaveConfirm(lv_event_t *)
+{
+    if (s_save_busy) return;
+    s_save_busy = true;
+    std::string nm = v.save_input ? lv_textarea_get_text(v.save_input) : "";
+    normalizeSaveName(nm);
+    s_save_pending = nm;
+    lv_async_call(doSaveApply, nullptr);
+}
+
+void onSaveCancel(lv_event_t *)
+{
+    if (s_save_busy) return;
+    s_save_busy = true;
+    s_save_pending.clear();
+    lv_async_call(doSaveApply, nullptr);
+}
+
+// Mở hộp thoại cho người dùng đặt tên file trước khi SAO LƯU.
+void openSaveDialog(void)
+{
+    if (!s_has_data || s_size != CHIPS[s_chip].size) {
+        addLog("Chưa có dữ liệu trong bộ đệm (ĐỌC chip hoặc PHỤC HỒI từ file trước)");
+        return;
+    }
+    closeSaveDialog();
+
+    // Lớp phủ toàn màn, chặn chạm phía sau.
+    lv_obj_t *ov = lv_obj_create(lv_layer_top());
+    v.save_dialog = ov;
+    lv_obj_remove_style_all(ov);
+    lv_obj_set_size(ov, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(ov, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(ov, LV_OPA_60, 0);
+    lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *panel = lv_obj_create(ov);
+    lv_obj_set_size(panel, 900, 240);
+    lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 36);
+    lv_obj_set_style_bg_color(panel, C_PANEL, 0);
+    lv_obj_set_style_border_color(panel, C_BORDER, 0);
+    lv_obj_set_style_border_width(panel, 1, 0);
+    lv_obj_set_style_radius(panel, 12, 0);
+    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *t = lv_label_create(panel);
+    lv_label_set_text(t, "Đặt tên file sao lưu (lưu vào /eeprom, tự thêm .bin)");
+    lv_obj_align(t, LV_ALIGN_TOP_LEFT, 4, 2);
+    lv_obj_set_style_text_color(t, C_TITLE, 0);
+    lv_obj_set_style_text_font(t, &lv_font_be_vietnam_18, 0);
+
+    v.save_input = lv_textarea_create(panel);
+    lv_obj_set_size(v.save_input, 860, 60);
+    lv_obj_align(v.save_input, LV_ALIGN_TOP_LEFT, 4, 40);
+    lv_textarea_set_one_line(v.save_input, true);
+    lv_obj_set_style_text_font(v.save_input, &lv_font_be_vietnam_18, 0);
+    lv_obj_add_event_cb(v.save_input, onSaveConfirm, LV_EVENT_READY, nullptr);
+
+    // Gợi ý tên mặc định (bỏ "eeprom/" và ".bin" cho dễ sửa).
+    char sug[64];
+    nextBackupName(sug, sizeof(sug));
+    std::string base = sug;
+    if (base.rfind("eeprom/", 0) == 0) base.erase(0, 7);
+    if (base.size() >= 4 && strcasecmp(base.c_str() + base.size() - 4, ".bin") == 0)
+        base.erase(base.size() - 4);
+    lv_textarea_set_text(v.save_input, base.c_str());
+
+    lv_obj_t *save_btn = lv_btn_create(panel);
+    lv_obj_set_size(save_btn, 150, 54);
+    lv_obj_align(save_btn, LV_ALIGN_TOP_LEFT, 4, 120);
+    lv_obj_set_style_bg_color(save_btn, C_GREEN, 0);
+    lv_obj_add_event_cb(save_btn, onSaveConfirm, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *sl = lv_label_create(save_btn);
+    lv_label_set_text(sl, "LƯU");
+    lv_obj_center(sl);
+    lv_obj_set_style_text_font(sl, &lv_font_be_vietnam_18, 0);
+
+    lv_obj_t *cancel_btn = lv_btn_create(panel);
+    lv_obj_set_size(cancel_btn, 150, 54);
+    lv_obj_align(cancel_btn, LV_ALIGN_TOP_LEFT, 170, 120);
+    lv_obj_set_style_bg_color(cancel_btn, C_PANEL2, 0);
+    lv_obj_add_event_cb(cancel_btn, onSaveCancel, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t *cl = lv_label_create(cancel_btn);
+    lv_label_set_text(cl, "HUỶ");
+    lv_obj_center(cl);
+    lv_obj_set_style_text_font(cl, &lv_font_be_vietnam_18, 0);
+
+    // Bàn phím ASCII (tên file không dấu).
+    v.save_kb = lv_keyboard_create(ov);
+    lv_obj_set_size(v.save_kb, LV_PCT(100), 300);
+    lv_obj_align(v.save_kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_text_font(v.save_kb, &lv_font_be_vietnam_22, 0);
+    lv_keyboard_set_textarea(v.save_kb, v.save_input);
+}
+
 void onOp(lv_event_t *e)
 {
     const int id = (int)(intptr_t)lv_event_get_user_data(e);
@@ -829,14 +968,9 @@ void onOp(lv_event_t *e)
             addLog("Xoá chip (ghi FF toàn bộ)...");
         }
         break;
-    case 4: {
-        char name[64];
-        nextBackupName(name, sizeof(name));
-        if (startJob(OP_SAVE, name)) {
-            addLog("Sao lưu -> /%s...", name);
-        }
+    case 4:
+        openSaveDialog();
         break;
-    }
     case 5:
         setTab(2);
         addLog("Chọn file .bin trong tab FILE để phục hồi vào bộ đệm");
@@ -1185,6 +1319,11 @@ void onRootDeleted(lv_event_t *)
     if (v.timer) {
         lv_timer_del(v.timer);
     }
+    if (v.save_dialog) {
+        lv_obj_del(v.save_dialog);  // hộp đặt tên nằm trên top layer, xoá tay
+    }
+    s_save_busy = false;
+    s_save_pending.clear();
     v = View();  // tác vụ đang chạy (nếu có) vẫn xong ở nền; bộ đệm giữ lại cho lần mở sau
 }
 
