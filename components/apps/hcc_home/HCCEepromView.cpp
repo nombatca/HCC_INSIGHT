@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "HCCEeprom.hpp"
+#include "HCCI2CBB.hpp"
 #include "bsp/esp-bsp.h"
 #include "driver/i2c_master.h"
 #include "esp_heap_caps.h"
@@ -164,32 +165,27 @@ void workerTask(void *)
     r.op = s_job.op;
     r.swap = s_swap;
     const HCCEeprom::Config &cfg = s_job.cfg;
-    i2c_master_bus_handle_t bus = nullptr;
-    if (r.op != OP_SAVE && r.op != OP_LOAD && r.op != OP_SCAN) {
-        // Dùng hướng SCL/SDA đã dò được (s_swap).
-        bus = (i2c_master_bus_handle_t)(s_get_bus ? s_get_bus(s_bus_user, s_swap) : nullptr);
-        if (bus == nullptr) {
-            r.err = ESP_FAIL;
-            snprintf(r.msg, sizeof(r.msg), "Không khởi tạo được bus I2C (SCL GPIO2 / SDA GPIO3)");
-            goto done;
-        }
-    }
+    // I2C qua mạch chuyển mức RFFE (LVC1T45 + DIR), bit-bang giả lập open-drain. Không dùng ngoại vi i2c cứng.
+    HCCI2CBB::setSpeed(cfg.scl_speed_hz ? cfg.scl_speed_hz : 50000);
+    HCCI2CBB::setSwap(s_swap);
     switch (r.op) {
-    case OP_SCAN:
+    case OP_SCAN: {
         // Tự dò & đảo: thử hướng thường (SCL2/SDA3) trước; không thấy thì thử hướng đảo (SCL3/SDA2).
         s_total = 16;
+        char err[32] = "";
         for (int sw = 0; sw < 2 && r.found == 0; ++sw) {
-            bus = (i2c_master_bus_handle_t)(s_get_bus ? s_get_bus(s_bus_user, sw != 0) : nullptr);
-            if (bus == nullptr) {
+            HCCI2CBB::setSwap(sw != 0);
+            if (!HCCI2CBB::begin(err, sizeof(err))) {
                 continue;
             }
             uint8_t f = 0;
             for (int i = 0; i < 8; ++i) {
-                if (i2c_master_probe(bus, 0x50 + i, 30) == ESP_OK) {
+                if (HCCI2CBB::probe((uint8_t)(0x50 + i))) {
                     f |= (uint8_t)(1u << i);
                 }
                 s_done = sw * 8 + i + 1;
             }
+            HCCI2CBB::end();
             if (f != 0) {
                 r.found = f;
                 r.swap = (sw != 0);  // ghi nhớ hướng tìm thấy chip
@@ -199,23 +195,24 @@ void workerTask(void *)
             r.swap = false;  // không thấy: về hướng mặc định
         }
         break;
+    }
     case OP_READ:
-        r.err = HCCEeprom::read(bus, cfg, 0, s_work, cfg.total_size, onProgress, nullptr);
+        r.err = HCCEeprom::read(nullptr, cfg, 0, s_work, cfg.total_size, onProgress, nullptr);
         break;
     case OP_ERASE:
         memset(s_work, 0xFF, cfg.total_size);
         [[fallthrough]];  // ghi rồi xác minh
     case OP_WRITE:
-        r.err = HCCEeprom::write(bus, cfg, 0, s_work, cfg.total_size, onProgress, nullptr);
+        r.err = HCCEeprom::write(nullptr, cfg, 0, s_work, cfg.total_size, onProgress, nullptr);
         if (r.err == ESP_OK) {
-            r.err = HCCEeprom::read(bus, cfg, 0, s_work2, cfg.total_size, onProgress, nullptr);
+            r.err = HCCEeprom::read(nullptr, cfg, 0, s_work2, cfg.total_size, onProgress, nullptr);
             if (r.err == ESP_OK) {
                 compare(s_work, s_work2, cfg.total_size, r);
             }
         }
         break;
     case OP_VERIFY:
-        r.err = HCCEeprom::read(bus, cfg, 0, s_work2, cfg.total_size, onProgress, nullptr);
+        r.err = HCCEeprom::read(nullptr, cfg, 0, s_work2, cfg.total_size, onProgress, nullptr);
         if (r.err == ESP_OK) {
             compare(s_work, s_work2, cfg.total_size, r);
         }
@@ -243,7 +240,6 @@ void workerTask(void *)
     default:
         break;
     }
-done:
     s_res = r;
     s_serial = s_serial + 1;
     s_busy = false;

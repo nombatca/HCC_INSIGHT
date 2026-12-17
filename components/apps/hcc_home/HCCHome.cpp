@@ -31,6 +31,7 @@ void hccMemoryReport(const char *where);
 #include "HCCSpmiView.hpp"
 #include "HCCEepromView.hpp"
 #include "HCCUartBBView.hpp"
+#include "HCCI2CBB.hpp"
 LV_IMG_DECLARE(img_app_hcc_insight);
 LV_IMG_DECLARE(img_hcc_insight_bg);
 // Icon menu tu ve (cyan line-art) cho tung chuc nang
@@ -2447,7 +2448,13 @@ void HCCHome::onEepromClicked(lv_event_t *event)
     if (app == nullptr || app->_screen == nullptr) {
         return;
     }
-    // EEPROM TOOL mới (HCCEepromView); dùng chung bus I2C GPIO2/3 với I2C SCANNER.
+    // EEPROM TOOL (HCCEepromView): I2C bit-bang qua mạch chuyển mức RFFE (GPIO2/3 + DIR). Giải phóng bus
+    // i2c cứng nếu màn trước đang giữ GPIO2/3 (tránh xung đột với bit-bang).
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
     app->detachScreenObjects();
     lv_obj_clean(app->_screen);
     HCCEepromView::show(app->_screen, onBackClicked, app, i2cBusForEeprom, app);
@@ -3361,50 +3368,54 @@ void HCCHome::applyScanResult(void *arg)
 } 
 void HCCHome::performScan()
 {
-    // SCAN CHỦ ĐỘNG: P4 làm master, probe 0x08..0x77 trên GPIO2/3, liệt kê địa chỉ có ACK (như bộ STM32).
-    // YÊU CẦU mạch chuyển mức HAI CHIỀU (BSS138/TXS0102) hoặc nối thẳng 1,8V - để ACK của IC về được P4.
-    // Mạch RFFE MỘT CHIỀU (có DIR) sẽ TIMEOUT vì chặn chiều ACK. Dò thụ động -> dùng GIÁM SÁT.
+    // SCAN CHỦ ĐỘNG bằng I2C BIT-BANG qua mạch chuyển mức RFFE (LVC1T45 + DIR), giả lập open-drain nên ACK
+    // của IC về được P4 (mạch một chiều vẫn quét được). Tự thử cả 2 chiều SCL/SDA. probe 0x08..0x77.
     _scan_result[0] = '\0';
 
-    i2c_master_bus_handle_t bus = ensureI2CBus();
-    if (bus == nullptr) {
-        snprintf(_scan_status, sizeof(_scan_status), "Không mở được bus I2C");
-        return;
+    // Giải phóng bus i2c cứng nếu màn trước (XEM SÓNG...) đang giữ GPIO2/3 -> tránh xung đột với bit-bang.
+    if (_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(_external_i2c_bus);
+        i2c_del_master_bus(_external_i2c_bus);
+        _external_i2c_bus = nullptr;
     }
 
-    i2c_master_bus_reset(bus);
-
+    HCCI2CBB::setSpeed(50000);
+    char err[32] = "";
     int found = 0;
-    size_t len = 0;
-    for (uint16_t addr = 0x08; addr <= 0x77; ++addr) {
-        const esp_err_t pr = i2c_master_probe(bus, addr, 20);
-        if (pr == ESP_OK) {
-            if (len < sizeof(_scan_result)) {
-                len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X",
-                                found == 0 ? "" : (found % 8 == 0 ? "\n" : "   "), addr);
+    bool bus_ok = false;
+    for (int sw = 0; sw < 2 && found == 0; ++sw) {
+        HCCI2CBB::setSwap(sw != 0);
+        if (!HCCI2CBB::begin(err, sizeof(err))) {
+            continue;
+        }
+        bus_ok = true;
+        found = 0;
+        size_t len = 0;
+        _scan_result[0] = '\0';
+        for (uint16_t addr = 0x08; addr <= 0x77; ++addr) {
+            if (HCCI2CBB::probe((uint8_t)addr)) {
+                if (len < sizeof(_scan_result)) {
+                    len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X",
+                                    found == 0 ? "" : (found % 8 == 0 ? "\n" : "   "), addr);
+                }
+                ++found;
             }
-            ++found;
-        } else if (pr == ESP_ERR_TIMEOUT) {
-            snprintf(_scan_result, sizeof(_scan_result),
-                     "TIMEOUT tại 0x%02X: SCL/SDA bị giữ mức 0, thiếu kéo lên, HOẶC mạch chuyển mức MỘT CHIỀU "
-                     "(có DIR) chặn chiều ACK.\nActive scan cần mạch HAI CHIỀU (BSS138). Dò thụ động -> GIÁM SÁT.",
-                     addr);
-            snprintf(_scan_status, sizeof(_scan_status), "BUS TIMEOUT (cần mạch 2 chiều?)");
-            return;
-        } else if (pr != ESP_ERR_NOT_FOUND) {
-            snprintf(_scan_result, sizeof(_scan_result), "Lỗi probe 0x%02X: %s", addr, esp_err_to_name(pr));
-            snprintf(_scan_status, sizeof(_scan_status), "Lỗi probe");
-            return;
+        }
+        HCCI2CBB::end();
+        if (found > 0) {
+            snprintf(_scan_status, sizeof(_scan_status), "Chủ động%s: tìm thấy %d IC", sw ? " (đảo)" : "", found);
         }
     }
 
+    if (!bus_ok) {
+        snprintf(_scan_status, sizeof(_scan_status), "Chân I2C đang bận (RFFE/SPMI)");
+        return;
+    }
     if (found == 0) {
         snprintf(_scan_result, sizeof(_scan_result),
-                 "Không có IC nào trả ACK (0x08-0x77).\nKiểm tra: main đã cấp nguồn, que đo, VCCB đúng áp bus, "
-                 "mạch HAI CHIỀU (BSS138).");
+                 "Không có IC nào trả ACK (0x08-0x77, đã thử cả 2 chiều).\nKiểm tra: main đã cấp nguồn, que đo, "
+                 "điện trở kéo lên 2,2-4,7k phía bus, VCCB đúng áp bus.");
         snprintf(_scan_status, sizeof(_scan_status), "Bus OK - 0 IC");
-    } else {
-        snprintf(_scan_status, sizeof(_scan_status), "Chủ động: tìm thấy %d IC", found);
     }
 }
 

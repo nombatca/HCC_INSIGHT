@@ -5,6 +5,7 @@
 #include <strings.h>
 #include <dirent.h>
 
+#include "HCCI2CBB.hpp"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "bsp/esp32_p4_wifi6_touch_lcd_7b.h"
@@ -57,15 +58,19 @@ uint16_t HCCEeprom::blockAddress(const Config &cfg, uint32_t mem_addr)
     return static_cast<uint16_t>((cfg.device_address & ~mask) | ((mem_addr >> 8) & mask));
 }
 
-esp_err_t HCCEeprom::read(i2c_master_bus_handle_t bus, const Config &cfg, uint32_t offset,
+esp_err_t HCCEeprom::read(i2c_master_bus_handle_t /*bus*/, const Config &cfg, uint32_t offset,
                           uint8_t *out, size_t len, Progress cb, void *user)
 {
-    if (bus == nullptr || out == nullptr || len == 0 || offset + len > cfg.total_size) {
+    if (out == nullptr || len == 0 || offset + len > cfg.total_size) {
         return ESP_ERR_INVALID_ARG;
     }
+    HCCI2CBB::setSpeed(cfg.scl_speed_hz ? cfg.scl_speed_hz : 100000);
+    char err[32] = "";
+    if (!HCCI2CBB::begin(err, sizeof(err))) {
+        printf("[HCC EEPROM] I2C bit-bang begin lỗi: %s\n", err);
+        return ESP_ERR_INVALID_STATE;
+    }
     esp_err_t ret = ESP_OK;
-    i2c_master_dev_handle_t dev = nullptr;
-    uint16_t dev_addr = 0xFFFF;
     const size_t chunk_size = 128;
     size_t done = 0;
     while (done < len) {
@@ -78,24 +83,11 @@ esp_err_t HCCEeprom::read(i2c_master_bus_handle_t bus, const Config &cfg, uint32
             }
         }
         const uint16_t a = blockAddress(cfg, mem);
-        if (a != dev_addr) {
-            if (dev) {
-                i2c_master_bus_rm_device(dev);
-                dev = nullptr;
-            }
-            ret = addDeviceAt(bus, cfg, a, &dev);
-            if (ret != ESP_OK) {
-                break;
-            }
-            dev_addr = a;
-        }
         uint8_t addr_buf[2];
         const size_t addr_len = putMemAddress(addr_buf, cfg, mem);
-        ret = i2c_master_transmit_receive(dev, addr_buf, addr_len, out + done, n, cfg.xfer_timeout_ms);
-        if (ret != ESP_OK) {
-            printf("[HCC EEPROM] read @0x%04X (dev 0x%02X) failed: %s\n", static_cast<unsigned>(mem), a,
-                   esp_err_to_name(ret));
-            i2c_master_bus_reset(bus);  // gỡ kẹt FSM sau timeout để lần sau còn dùng được bus
+        if (!HCCI2CBB::readMem((uint8_t)a, addr_buf, (int)addr_len, out + done, (int)n)) {
+            printf("[HCC EEPROM] read @0x%04X (dev 0x%02X) NACK/timeout\n", static_cast<unsigned>(mem), a);
+            ret = ESP_FAIL;
             break;
         }
         done += n;
@@ -103,26 +95,27 @@ esp_err_t HCCEeprom::read(i2c_master_bus_handle_t bus, const Config &cfg, uint32
             cb(done, len, user);
         }
     }
-    if (dev) {
-        i2c_master_bus_rm_device(dev);
-    }
+    HCCI2CBB::end();
     return ret;
 }
 
-esp_err_t HCCEeprom::write(i2c_master_bus_handle_t bus, const Config &cfg, uint32_t offset,
+esp_err_t HCCEeprom::write(i2c_master_bus_handle_t /*bus*/, const Config &cfg, uint32_t offset,
                            const uint8_t *data, size_t len, Progress cb, void *user)
 {
-    if (bus == nullptr || data == nullptr || len == 0 || offset + len > cfg.total_size) {
+    if (data == nullptr || len == 0 || offset + len > cfg.total_size) {
         return ESP_ERR_INVALID_ARG;
     }
     const uint16_t page = cfg.page_size;
     if (page == 0 || page > kMaxPageSize) {
         return ESP_ERR_INVALID_ARG;
     }
+    HCCI2CBB::setSpeed(cfg.scl_speed_hz ? cfg.scl_speed_hz : 100000);
+    char err[32] = "";
+    if (!HCCI2CBB::begin(err, sizeof(err))) {
+        printf("[HCC EEPROM] I2C bit-bang begin lỗi: %s\n", err);
+        return ESP_ERR_INVALID_STATE;
+    }
     esp_err_t ret = ESP_OK;
-    i2c_master_dev_handle_t dev = nullptr;
-    uint16_t dev_addr = 0xFFFF;
-    uint8_t tx[2 + kMaxPageSize];
     size_t done = 0;
     while (done < len) {
         const uint32_t mem = offset + done;
@@ -131,24 +124,11 @@ esp_err_t HCCEeprom::write(i2c_master_bus_handle_t bus, const Config &cfg, uint3
             n = len - done;
         }
         const uint16_t a = blockAddress(cfg, mem);
-        if (a != dev_addr) {
-            if (dev) {
-                i2c_master_bus_rm_device(dev);
-                dev = nullptr;
-            }
-            ret = addDeviceAt(bus, cfg, a, &dev);
-            if (ret != ESP_OK) {
-                break;
-            }
-            dev_addr = a;
-        }
-        const size_t addr_len = putMemAddress(tx, cfg, mem);
-        memcpy(tx + addr_len, data + done, n);
-        ret = i2c_master_transmit(dev, tx, addr_len + n, cfg.xfer_timeout_ms);
-        if (ret != ESP_OK) {
-            printf("[HCC EEPROM] write @0x%04X (dev 0x%02X) failed: %s\n", static_cast<unsigned>(mem), a,
-                   esp_err_to_name(ret));
-            i2c_master_bus_reset(bus);  // gỡ kẹt FSM sau timeout
+        uint8_t addr_buf[2];
+        const size_t addr_len = putMemAddress(addr_buf, cfg, mem);
+        if (!HCCI2CBB::writeMem((uint8_t)a, addr_buf, (int)addr_len, data + done, (int)n)) {
+            printf("[HCC EEPROM] write @0x%04X (dev 0x%02X) NACK/timeout\n", static_cast<unsigned>(mem), a);
+            ret = ESP_FAIL;
             break;
         }
         vTaskDelay(pdMS_TO_TICKS(cfg.write_cycle_ms));  // chờ chu kỳ ghi nội bộ t_WR
@@ -157,9 +137,7 @@ esp_err_t HCCEeprom::write(i2c_master_bus_handle_t bus, const Config &cfg, uint3
             cb(done, len, user);
         }
     }
-    if (dev) {
-        i2c_master_bus_rm_device(dev);
-    }
+    HCCI2CBB::end();
     return ret;
 }
 
