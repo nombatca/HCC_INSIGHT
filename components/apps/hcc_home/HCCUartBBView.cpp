@@ -42,6 +42,7 @@ struct View {
     lv_obj_t *logtxt = nullptr;
     lv_obj_t *inv_lbl = nullptr;
     lv_obj_t *hex_lbl = nullptr;
+    lv_obj_t *diag_dialog = nullptr;  // popup kết quả PHÂN TÍCH
     lv_timer_t *timer = nullptr;
     char *buf = nullptr;  // bộ đệm dựng text hiển thị
     uint32_t seen = 0;
@@ -209,6 +210,188 @@ void onSend(lv_event_t *)
     }
     int w = HCCUartBB::sendText("\r");  // gửi Enter (CR) vào AP_UART_RXD
     setStatus(w > 0 ? "Đã gửi Enter (CR) -> RXD" : "Gửi thất bại", w > 0 ? C_GREEN : C_RED);
+}
+
+// ---- PHÂN TÍCH LỖI: dò dấu hiệu trong log boot Qualcomm (XBL/SBL) rồi chẩn đoán tiếng Việt ----
+
+int countOcc(const char *hay, const char *needle)
+{
+    int c = 0;
+    const char *p = hay;
+    const int nl = (int)strlen(needle);
+    while ((p = strstr(p, needle)) != nullptr) {
+        ++c;
+        p += nl;
+    }
+    return c;
+}
+
+// Chép đoạn sau "key" tới khi gặp ký tự stop / xuống dòng / hết. Trả true nếu tìm thấy key.
+bool copyAfter(const char *log, const char *key, char stop, char *dst, int dcap)
+{
+    const char *p = strstr(log, key);
+    if (!p) {
+        if (dcap > 0) dst[0] = '\0';
+        return false;
+    }
+    p += strlen(key);
+    int i = 0;
+    while (*p && *p != stop && *p != '\r' && *p != '\n' && i < dcap - 1) {
+        dst[i++] = *p++;
+    }
+    dst[i] = '\0';
+    // bỏ khoảng trắng cuối
+    while (i > 0 && (dst[i - 1] == ' ' || dst[i - 1] == '\t')) dst[--i] = '\0';
+    return true;
+}
+
+void analyzeLog(const char *log, char *out, int cap)
+{
+    int n = 0;
+    if (!log || !log[0]) {
+        snprintf(out, cap, "Chưa có log để phân tích.\nBấm BẮT ĐẦU rồi bật nguồn main để bắt log boot.");
+        return;
+    }
+
+    const bool hasSbl1 = strstr(log, "SBL1, Start") != nullptr;
+    const int boots = countOcc(log, "SBL1, Start");
+    const bool pmicOk = strstr(log, "PON success") != nullptr;
+    const bool ufsOk = strstr(log, "UFS INQUIRY ID") != nullptr;
+    const bool sblEnd = strstr(log, "SBL1, End") != nullptr;
+    const bool ddrAbort = strstr(log, "DDR_ABORT") || strstr(log, "ddr_external_api") ||
+                          strstr(log, "Error code 84");
+    const bool ddrOk = strstr(log, "do_ddr_training") || strstr(log, "DDR Training Restore") ||
+                       strstr(log, "ddr_init = 1");
+    const bool ufsErr = strstr(log, "UFS") && (strstr(log, "UFS Fail") || strstr(log, "UFS error") ||
+                                               strstr(log, "UFS Error") || strstr(log, "ufs_error"));
+    const bool authFail = strstr(log, "authentication failed") || strstr(log, "Auth Failed") ||
+                          strstr(log, "AUTH FAIL") || strstr(log, "image_verify fail");
+    const bool blockUart = strstr(log, "Block Uart log") || strstr(log, "User Binary");
+
+    char fld[64];
+
+    n += snprintf(out + n, cap - n, "===== CHẨN ĐOÁN =====\n");
+
+    if (ddrAbort) {
+        n += snprintf(out + n, cap - n, "[LỖI] RAM / DDR\n");
+        if (copyAfter(log, "CHANNEL=", ',', fld, sizeof(fld)) && fld[0]) {
+            n += snprintf(out + n, cap - n, "Bootloader abort khi train RAM, kênh %s.\n", fld);
+        } else {
+            n += snprintf(out + n, cap - n, "Bootloader abort khi train RAM (DDR_ABORT / Error code 84).\n");
+        }
+        n += snprintf(out + n, cap - n,
+                      "-> LPDDR5 lỗi 1 kênh. RAM là gói PoP trên CPU: làm lại chân/đóng lại PoP CPU-RAM, "
+                      "hoặc thay RAM (PoP)/CPU. Nguồn-PMIC-UFS phía trên đều đã qua.\n");
+    } else if (ufsErr || (pmicOk && hasSbl1 && !ufsOk && strstr(log, "CDT"))) {
+        n += snprintf(out + n, cap - n, "[LỖI] Ổ nhớ UFS\n");
+        n += snprintf(out + n, cap - n,
+                      "-> Không nhận/ lỗi UFS (không thấy 'UFS INQUIRY ID'). Kiểm tra UFS: chân, nguồn "
+                      "VCC/VCCQ, hoặc thay UFS. PMIC đã lên.\n");
+    } else if (authFail) {
+        n += snprintf(out + n, cap - n, "[LỖI] Xác thực firmware (Auth)\n");
+        n += snprintf(out + n, cap - n,
+                      "-> Image không qua xác thực chữ ký. Firmware hỏng/sai bản -> nạp lại ROM đúng model "
+                      "(Odin). Phần cứng tải được image nên nhiều khả năng lỗi phần mềm.\n");
+    } else if (!hasSbl1) {
+        n += snprintf(out + n, cap - n, "[LỖI] Nguồn / PMIC / CPU (rất sớm)\n");
+        n += snprintf(out + n, cap - n,
+                      "-> Chưa tới 'SBL1, Start'. Chết ở PBL/nguồn chính: kiểm tra nguồn cấp, PMIC, "
+                      "dao động, chân CPU.\n");
+    } else if (blockUart) {
+        n += snprintf(out + n, cap - n, "[OK tới UEFI] Phần cứng cơ bản tốt\n");
+        n += snprintf(out + n, cap - n,
+                      "-> Qua hết bootloader thấp tới UEFI; log sau bị chặn do bản USER (retail) - BÌNH THƯỜNG. "
+                      "Nguồn/PMIC/RAM/UFS đều đạt. Lỗi (nếu có) nằm ở tầng phần mềm/kernel sau này.\n");
+    } else if (sblEnd) {
+        n += snprintf(out + n, cap - n, "[OK] Qua trọn tầng SBL/bootloader thấp\n");
+        n += snprintf(out + n, cap - n, "-> Không thấy lỗi phần cứng trong khúc này.\n");
+    } else {
+        n += snprintf(out + n, cap - n, "[?] Chưa đủ dữ liệu kết luận\n");
+        n += snprintf(out + n, cap - n,
+                      "-> Log dừng giữa chừng, chưa khớp mẫu lỗi đã biết. Bắt lại từ lúc bật nguồn, hoặc "
+                      "LƯU SD gửi để xem kỹ.\n");
+    }
+
+    if (boots > 1) {
+        n += snprintf(out + n, cap - n, "\n[Bootloop] Máy khởi động lại lặp %d lần (treo/reset liên tục).\n", boots);
+    }
+
+    // Tóm tắt từng tầng
+    n += snprintf(out + n, cap - n, "\n----- CÁC TẦNG -----\n");
+    n += snprintf(out + n, cap - n, "PBL/SBL1 : %s\n", hasSbl1 ? "qua" : "CHƯA tới");
+    n += snprintf(out + n, cap - n, "PMIC/nguồn: %s\n", pmicOk ? "OK (PON success)" : "chưa thấy");
+    if (ufsOk && copyAfter(log, "UFS INQUIRY ID: ", '\0', fld, sizeof(fld)) && fld[0]) {
+        n += snprintf(out + n, cap - n, "UFS/ổ nhớ : OK - %s\n", fld);
+    } else {
+        n += snprintf(out + n, cap - n, "UFS/ổ nhớ : %s\n", ufsOk ? "OK" : "chưa thấy");
+    }
+    n += snprintf(out + n, cap - n, "DDR/RAM   : %s\n",
+                  ddrAbort ? "LỖI" : (ddrOk || sblEnd || blockUart ? "OK" : "chưa rõ"));
+    n += snprintf(out + n, cap - n, "SBL1 End  : %s\n", sblEnd ? "qua" : "chưa");
+    n += snprintf(out + n, cap - n, "UEFI      : %s\n",
+                  blockUart ? "tới UEFI (log chặn - bản retail)" : "chưa tới/không rõ");
+}
+
+void onCloseDiag(lv_event_t *)
+{
+    if (v.diag_dialog) {
+        lv_obj_del(v.diag_dialog);
+        v.diag_dialog = nullptr;
+    }
+}
+
+void openDiag(const char *text)
+{
+    if (v.diag_dialog) {
+        lv_obj_del(v.diag_dialog);
+        v.diag_dialog = nullptr;
+    }
+    lv_obj_t *ov = lv_obj_create(v.root);  // con của root -> tự xoá khi rời màn
+    v.diag_dialog = ov;
+    lv_obj_remove_style_all(ov);
+    lv_obj_set_size(ov, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(ov, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(ov, LV_OPA_70, 0);
+    lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *panel = lv_obj_create(ov);
+    lv_obj_set_size(panel, 820, 460);
+    lv_obj_center(panel);
+    lv_obj_set_style_bg_color(panel, C_PANEL, 0);
+    lv_obj_set_style_border_color(panel, C_CYAN, 0);
+    lv_obj_set_style_border_width(panel, 1, 0);
+    lv_obj_set_style_radius(panel, 12, 0);
+    lv_obj_set_style_pad_all(panel, 16, 0);
+    lv_obj_set_scroll_dir(panel, LV_DIR_VER);
+
+    lv_obj_t *title = label(panel, "PHÂN TÍCH LOG", &lv_font_be_vietnam_20, C_CYAN);
+    lv_obj_set_pos(title, 0, 0);
+
+    lv_obj_t *body = label(panel, text, &lv_font_be_vietnam_16, C_TEXT);
+    lv_obj_set_width(body, 820 - 2 * 16 - 8);
+    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(body, 0, 36);
+
+    lv_obj_t *close = button(ov, "ĐÓNG", 150, 50, C_BTN, onCloseDiag);
+    lv_obj_align(close, LV_ALIGN_BOTTOM_MID, 0, -8);
+}
+
+void onAnalyze(lv_event_t *)
+{
+    const int cap = 16384;
+    char *big = (char *)malloc(cap + 1);
+    if (big == nullptr) {
+        setStatus("Hết RAM để phân tích", C_RED);
+        return;
+    }
+    int nn = HCCUartBB::readTail(big, cap);
+    if (nn < 0) nn = 0;
+    if (nn > cap) nn = cap;
+    big[nn] = '\0';
+    static char diag[1700];
+    analyzeLog(big, diag, sizeof(diag));
+    free(big);
+    openDiag(diag);
 }
 
 void onSave(lv_event_t *)
@@ -390,7 +573,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     v.buf = (char *)malloc(kBufSize);
 
-    lv_obj_t *t = label(root, "UART BASEBAND", &lv_font_be_vietnam_28, C_TEXT);
+    lv_obj_t *t = label(root, "UART ANALYZE", &lv_font_be_vietnam_28, C_TEXT);
     lv_obj_set_pos(t, M, 10);
 
     char sub[200];
@@ -452,33 +635,36 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_label_set_long_mode(v.logtxt, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(v.logtxt, 0, 0);
 
-    // Hàng nút dưới.
-    const int fy = H - 64, fh = 48, gap = 10;
+    // Hàng nút dưới (8 nút - thu gọn cho vừa bề ngang).
+    const int fy = H - 64, fh = 48, gap = 8;
     int bx = M;
-    lv_obj_t *back = button(root, "BACK", 100, fh, C_BTN, onBack);
+    lv_obj_t *back = button(root, "BACK", 92, fh, C_BTN, onBack);
     lv_obj_set_pos(back, bx, fy);
-    bx += 100 + gap;
-    lv_obj_t *det = button(root, "DÒ BAUD", 140, fh, lv_color_hex(0xF0A04B), onDetect);
+    bx += 92 + gap;
+    lv_obj_t *det = button(root, "DÒ BAUD", 118, fh, lv_color_hex(0xF0A04B), onDetect);
     lv_obj_set_pos(det, bx, fy);
-    bx += 140 + gap;
-    lv_obj_t *inv = button(root, "ĐẢO: TẮT", 140, fh, lv_color_hex(0x2A6A8A), onInvert);
+    bx += 118 + gap;
+    lv_obj_t *inv = button(root, "ĐẢO: TẮT", 126, fh, lv_color_hex(0x2A6A8A), onInvert);
     lv_obj_set_pos(inv, bx, fy);
     v.inv_lbl = lv_obj_get_child(inv, 0);
     updateInvLabel();
-    bx += 140 + gap;
-    lv_obj_t *hx = button(root, "TEXT", 110, fh, lv_color_hex(0x2A6A8A), onHex);
+    bx += 126 + gap;
+    lv_obj_t *hx = button(root, "TEXT", 92, fh, lv_color_hex(0x2A6A8A), onHex);
     lv_obj_set_pos(hx, bx, fy);
     v.hex_lbl = lv_obj_get_child(hx, 0);
     updateHexLabel();
-    bx += 110 + gap;
-    lv_obj_t *clr = button(root, "XOÁ", 100, fh, lv_color_hex(0x7A4FD8), onClear);
+    bx += 92 + gap;
+    lv_obj_t *clr = button(root, "XOÁ", 86, fh, lv_color_hex(0x7A4FD8), onClear);
     lv_obj_set_pos(clr, bx, fy);
-    bx += 100 + gap;
-    lv_obj_t *sav = button(root, "LƯU SD", 140, fh, lv_color_hex(0x1E7A5A), onSave);
+    bx += 86 + gap;
+    lv_obj_t *sav = button(root, "LƯU SD", 118, fh, lv_color_hex(0x1E7A5A), onSave);
     lv_obj_set_pos(sav, bx, fy);
-    bx += 140 + gap;
-    lv_obj_t *snd = button(root, "GỬI CR", 130, fh, lv_color_hex(0x2A6A8A), onSend);
+    bx += 118 + gap;
+    lv_obj_t *snd = button(root, "GỬI CR", 100, fh, lv_color_hex(0x2A6A8A), onSend);
     lv_obj_set_pos(snd, bx, fy);
+    bx += 100 + gap;
+    lv_obj_t *anl = button(root, "PHÂN TÍCH", 132, fh, lv_color_hex(0x1FA36B), onAnalyze);
+    lv_obj_set_pos(anl, bx, fy);
 
     v.seen = HCCUartBB::serial() - 1;  // ép vẽ lần đầu
     v.timer = lv_timer_create(onTimer, 200, nullptr);
