@@ -76,6 +76,8 @@ struct View {
     bool have_models = false;
     bool have_data = false;
     bool waiting_scan = false;
+    bool free_scan = false;  // SCAN FREE: bỏ bảng tham chiếu, hiện mọi USID trả lời (Samsung/board khác)
+    lv_obj_t *free_btn = nullptr;
     uint32_t seen_serial = 0;
     char model[64] = "";
     char data[64] = "";
@@ -426,7 +428,7 @@ static void renderReport(void)
     if (s_v.chips == nullptr) {
         return;
     }
-    const bool mapping = s_v.have_data && HCCRffe::isJcModel(s_v.model) && !s_v.ref.empty();
+    const bool mapping = !s_v.free_scan && s_v.have_data && HCCRffe::isJcModel(s_v.model) && !s_v.ref.empty();
     setTableMode(mapping);
     if (mapping) {
         char t[160];
@@ -562,6 +564,7 @@ static void onModelChanged(lv_event_t *)
     if (!s_v.have_models) {
         return;
     }
+    s_v.free_scan = false;  // chọn model -> quay lại chế độ so bảng
     lv_dropdown_get_selected_str(s_v.model_dd, s_v.model, sizeof(s_v.model));
     populateData();
 }
@@ -571,6 +574,7 @@ static void onDataChanged(lv_event_t *)
     if (!s_v.have_data) {
         return;
     }
+    s_v.free_scan = false;  // chọn data -> quay lại chế độ so bảng
     lv_dropdown_get_selected_str(s_v.data_dd, s_v.data, sizeof(s_v.data));
     loadSelectedData();
 }
@@ -595,6 +599,7 @@ static void onScanClicked(lv_event_t *)
         setStatus(HCCRffe::configError(), C_ORANGE);
         return;
     }
+    s_v.free_scan = false;  // SCAN thường -> so theo bảng model đang chọn
     // Ghi số thứ tự trước khi chạy: task scan (nhân khác) có thể xong trước khi startScan() trả về.
     s_v.seen_serial = HCCRffe::reportSerial();
     if (!HCCRffe::startScan(s_v.ref)) {
@@ -604,6 +609,31 @@ static void onScanClicked(lv_event_t *)
     s_v.waiting_scan = true;
     lv_obj_add_state(s_v.scan_btn, LV_STATE_DISABLED);
     setStatus("Đang scan USID 0x1..0xF...", C_CYAN);
+}
+
+// SCAN FREE: quét không cần bảng tham chiếu - hiện MỌI USID trả lời + đọc thô 0x00..0x1F
+// (gồm 0x1D/0x1E/0x1F = Manufacturer/Product/USID ID). Dùng cho Samsung và board lạ.
+static void onFreeScanClicked(lv_event_t *)
+{
+    if (s_v.waiting_scan || HCCRffe::busy()) {
+        return;
+    }
+    if (!HCCRffe::configured()) {
+        setStatus(HCCRffe::configError(), C_ORANGE);
+        return;
+    }
+    s_v.free_scan = true;
+    s_v.ref.clear();  // bỏ bảng -> renderReport vào chế độ "KẾT QUẢ SCAN THEO USID"
+    s_v.sel = 0;
+    s_v.seen_serial = HCCRffe::reportSerial();
+    if (!HCCRffe::startScan(s_v.ref)) {  // ref rỗng = quét tự do
+        setStatus("Không khởi động được scan", C_RED);
+        return;
+    }
+    s_v.waiting_scan = true;
+    lv_obj_add_state(s_v.scan_btn, LV_STATE_DISABLED);
+    if (s_v.free_btn) lv_obj_add_state(s_v.free_btn, LV_STATE_DISABLED);
+    setStatus("SCAN FREE: dò USID 0x1..0xF (mọi thiết bị)...", C_CYAN);
 }
 
 // ==================== Dump toàn bộ thanh ghi 1 USID ====================
@@ -1148,6 +1178,7 @@ static void onTimer(lv_timer_t *)
     s_v.report = HCCRffe::report();
     s_v.sel = 0;
     lv_obj_clear_state(s_v.scan_btn, LV_STATE_DISABLED);
+    if (s_v.free_btn) lv_obj_clear_state(s_v.free_btn, LV_STATE_DISABLED);
     setStatus("Scan xong", C_GREEN);
     renderReport();
 }
@@ -1217,6 +1248,11 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user_data)
 
     lv_obj_t *refresh = makeButton(root, "LÀM MỚI", C_BORDER, 130, 40, onRefreshClicked, nullptr);
     lv_obj_align(refresh, LV_ALIGN_TOP_LEFT, 668, 92);
+
+    // SCAN FREE: dò mọi USID không cần chọn model (cho Samsung / board lạ).
+    s_v.free_btn = makeButton(root, "SCAN FREE", lv_color_hex(0xE08A1E), 180, 40, onFreeScanClicked, nullptr);
+    lv_obj_align(s_v.free_btn, LV_ALIGN_TOP_LEFT, 810, 92);
+    lv_obj_set_style_bg_color(s_v.free_btn, C_GREY, LV_STATE_DISABLED);
 
     s_v.data_info = makeLabel(root, "", C_MUTED, &lv_font_be_vietnam_14);
     lv_obj_align(s_v.data_info, LV_ALIGN_TOP_LEFT, 28, 138);
