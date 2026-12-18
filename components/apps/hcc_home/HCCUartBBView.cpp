@@ -387,6 +387,11 @@ void onAnalyze(lv_event_t *)
     int nn = HCCUartBB::readTail(big, cap);
     if (nn < 0) nn = 0;
     if (nn > cap) nn = cap;
+    // Log UART có thể chứa byte NUL (nhiễu/nhảy baud). Thay NUL -> dấu cách để
+    // strstr quét được toàn bộ (strstr dừng ở NUL đầu tiên), và byte đầu không bị coi là rỗng.
+    for (int i = 0; i < nn; ++i) {
+        if (big[i] == '\0') big[i] = ' ';
+    }
     big[nn] = '\0';
     static char diag[1700];
     analyzeLog(big, diag, sizeof(diag));
