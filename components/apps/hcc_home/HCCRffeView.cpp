@@ -428,7 +428,9 @@ static void renderReport(void)
     if (s_v.chips == nullptr) {
         return;
     }
-    const bool mapping = !s_v.free_scan && s_v.have_data && HCCRffe::isJcModel(s_v.model) && !s_v.ref.empty();
+    // Dùng dạng ô (giống cấu trúc RFFE iPhone) cho MỌI model có bảng tham chiếu (JC iPhone lẫn CSV Samsung).
+    // Chỉ SCAN FREE (không bảng) mới dùng dạng chip+bảng thô.
+    const bool mapping = !s_v.free_scan && s_v.have_data && !s_v.ref.empty();
     setTableMode(mapping);
     if (mapping) {
         char t[160];
