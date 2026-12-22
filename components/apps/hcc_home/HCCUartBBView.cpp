@@ -556,18 +556,25 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
             addRow(r, "Firmware modem", st, pm, det);
         }
 
-        // ----- Hiệu chuẩn RF (RFCAL/RFPAC) -----
+        // ----- Hiệu chuẩn RF (RF_DATA/RFCAL/RFPAC) -----
         {
             BlockStat rf = blockStat(log, "RFCAL");
             BlockStat pac = blockStat(log, "RFPAC");
+            BlockStat rfd = blockStat(log, "RF_DATA_BOOT");
             DiagState st = rf.loaded ? ST_PASS : (cut ? ST_GRAY : ST_WARN);
-            char s1[24], pm[48];
+            char s1[24], s2[24], pm[48];
             fmtSize(rf.size, s1, sizeof(s1));
+            fmtSize(pac.size, s2, sizeof(s2));
             snprintf(pm, sizeof(pm), "RFCAL %s%s", rf.loaded ? s1 : "chưa", pac.loaded ? " +RFPAC" : "");
             snprintf(det, sizeof(det),
-                     "Dữ liệu hiệu chuẩn RF (quyết định thu/phát sóng).\nRFCAL: %s   RFPAC: %s\n"
-                     "Thiếu -> sóng yếu/kém. Kiểm EFS/RFCAL hoặc đọc QCN bằng QXDM.",
-                     rf.loaded ? s1 : "chưa nạp", pac.loaded ? "nạp" : "chưa");
+                     "Dữ liệu hiệu chuẩn RF (quyết định thu/phát sóng) - log chỉ cho biết cal CÓ nạp được:\n"
+                     "- RF_DATA (dữ liệu RF): %s\n"
+                     "- RFCAL (hiệu chuẩn RF/anten theo từng máy): %s\n"
+                     "- RFPAC (cấu hình PA khuếch đại): %s\n"
+                     "Nạp đủ = cal RF còn nguyên. Thiếu/kích thước lạ -> mất cal -> sóng yếu/mất sóng; "
+                     "cứu bằng đọc/ghi QCN qua QXDM. (Mức sóng/dBm/băng tần KHÔNG có trong log boot.)",
+                     rfd.started ? "có nạp" : "chưa thấy", rf.loaded ? s1 : "chưa nạp",
+                     pac.loaded ? s2 : "chưa nạp");
             addRow(r, "Hiệu chuẩn RF", st, pm, det);
         }
 
