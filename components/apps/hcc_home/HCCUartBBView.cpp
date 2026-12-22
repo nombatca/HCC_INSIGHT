@@ -272,6 +272,62 @@ void analyzeLog(const char *log, char *out, int cap)
 
     n += snprintf(out + n, cap - n, "===== CHẨN ĐOÁN =====\n");
 
+    // ---- Log BASEBAND (modem Qualcomm: iPhone 15 "Olympic"/SDX70, modem Samsung...) ----
+    // Modem flashless boot qua PCIe + giao thức Sahara (AP nạp firmware cho modem).
+    const bool isBaseband = strstr(log, "Olympic") || strstr(log, "Sahara:") ||
+                            strstr(log, "Q6_BOOT") || strstr(log, "BBCFG") ||
+                            strstr(log, "Boot Interface: PCIe");
+    if (isBaseband) {
+        const bool saharaSent = strstr(log, "Sahara: Hello pkt sent") != nullptr;
+        const bool saharaResp = strstr(log, "Hello Response Received") != nullptr;
+        const bool q6 = strstr(log, "Q6_BOOT") != nullptr;
+        const bool olympic = strstr(log, "Olympic") != nullptr;
+        const bool pmicBB = strstr(log, "pm_driver_init") || strstr(log, "PMIC A:");
+
+        if (ddrAbort) {
+            n += snprintf(out + n, cap - n, "[LỖI] RAM modem (DDR)\n");
+            n += snprintf(out + n, cap - n, "-> DDR của baseband lỗi khi train. Kiểm nguồn RAM modem / làm lại chân.\n");
+        } else if (authFail) {
+            n += snprintf(out + n, cap - n, "[LỖI] Xác thực firmware modem (Auth)\n");
+            n += snprintf(out + n, cap - n, "-> Image baseband không qua chữ ký: firmware modem hỏng/sai -> nạp lại baseband.\n");
+        } else if (saharaSent && !saharaResp) {
+            n += snprintf(out + n, cap - n, "[LỖI] Link PCIe AP<->modem (Sahara)\n");
+            n += snprintf(out + n, cap - n,
+                          "-> Modem gửi 'Sahara Hello' nhưng KHÔNG có phản hồi: AP không nạp được firmware cho "
+                          "modem. Kiểm đường PCIe modem, nguồn modem, đầu nối B2B. (Hay gặp: mất sóng/no service.)\n");
+        } else if (!sblEnd) {
+            n += snprintf(out + n, cap - n, "[LỖI] Modem dừng giữa chừng\n");
+            n += snprintf(out + n, cap - n,
+                          "-> Nạp firmware chưa tới 'SBL1, End'. Xem image cuối nạp được (RFCAL/BBCFG/Q6/APPS) "
+                          "để khoanh tầng lỗi.\n");
+        } else {
+            n += snprintf(out + n, cap - n, "[OK] Baseband XBL khỏe\n");
+            n += snprintf(out + n, cap - n,
+                          "-> Nguồn/RAM/PCIe/nạp firmware%s đều đạt, tới SBL1 End. Lỗi (nếu có) ở tầng modem "
+                          "runtime (MPSS/Q6) sau XBL, hoặc phần RF/anten.\n", q6 ? " + Q6(DSP modem)" : "");
+        }
+
+        if (boots > 1) {
+            n += snprintf(out + n, cap - n,
+                          "\n[Lặp %d lần] Có thể AP đang re-init modem (bình thường), hoặc modem reset lặp.\n", boots);
+        }
+
+        n += snprintf(out + n, cap - n, "\n----- CÁC TẦNG (BASEBAND) -----\n");
+        n += snprintf(out + n, cap - n, "Loại     : %s\n",
+                      olympic ? "iPhone 15 (Qualcomm SDX70 Olympic)" : "Modem Qualcomm");
+        n += snprintf(out + n, cap - n, "PMIC modem: %s\n", pmicBB ? "OK" : "chưa thấy");
+        if (copyAfter(log, "Rank 0 size = ", ',', fld, sizeof(fld)) && fld[0]) {
+            n += snprintf(out + n, cap - n, "DDR modem : OK - Rank0 %s\n", fld);
+        } else {
+            n += snprintf(out + n, cap - n, "DDR modem : %s\n", ddrAbort ? "LỖI" : "chưa rõ");
+        }
+        n += snprintf(out + n, cap - n, "PCIe/Sahara: %s\n",
+                      saharaResp ? "OK (AP nạp được firmware)" : (saharaSent ? "LỖI (gửi, không phản hồi)" : "chưa thấy"));
+        n += snprintf(out + n, cap - n, "Q6 (DSP)  : %s\n", q6 ? "nạp" : "chưa");
+        n += snprintf(out + n, cap - n, "SBL1 End  : %s\n", sblEnd ? "qua (boot modem xong)" : "chưa");
+        return;
+    }
+
     if (ddrAbort) {
         n += snprintf(out + n, cap - n, "[LỖI] RAM / DDR\n");
         if (copyAfter(log, "CHANNEL=", ',', fld, sizeof(fld)) && fld[0]) {
