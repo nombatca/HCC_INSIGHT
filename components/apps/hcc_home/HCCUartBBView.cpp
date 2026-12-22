@@ -1055,19 +1055,22 @@ void onSave(lv_event_t *)
         setStatus("Chưa có log để lưu", C_WARN);
         return;
     }
-    // Chọn tên file chưa tồn tại: bblog_NNN.txt ở gốc thẻ SD.
+    // Đặt tên tăng dần theo thứ tự: bblog_NNN.txt ở gốc thẻ SD.
+    // Lấy số LỚN NHẤT đang có + 1 (không lấp chỗ trống -> giữ đúng thứ tự thời gian).
     char name[40] = "";
+    int next = 0;
     for (int k = 0; k < 1000; ++k) {
         char path[80];
         snprintf(path, sizeof(path), "%s/bblog_%03d.txt", BSP_SD_MOUNT_POINT, k);
         struct stat st;
-        if (stat(path, &st) != 0) {
-            snprintf(name, sizeof(name), "bblog_%03d.txt", k);
-            break;
+        if (stat(path, &st) == 0) {
+            next = k + 1;  // file tồn tại -> số kế tiếp phải lớn hơn
         }
     }
-    if (name[0] == '\0') {
-        snprintf(name, sizeof(name), "bblog.txt");
+    if (next > 999) {
+        snprintf(name, sizeof(name), "bblog.txt");  // quá 1000 file: dùng tên chung
+    } else {
+        snprintf(name, sizeof(name), "bblog_%03d.txt", next);
     }
     const esp_err_t r = HCCEeprom::saveBufferToSd(name, (const uint8_t *)big, (size_t)n);
     free(big);
