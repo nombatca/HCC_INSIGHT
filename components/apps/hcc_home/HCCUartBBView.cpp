@@ -999,8 +999,12 @@ void onCompareBaseline(lv_event_t *)
     baselineName(big, name, sizeof(name));
     char path[96];
     snprintf(path, sizeof(path), "%s/%s", BSP_SD_MOUNT_POINT, name);
+    // Mount thẻ để fopen đọc được file chuẩn (saveBufferToSd unmount sau mỗi lần ghi).
+    const esp_err_t cmret = bsp_sdcard_mount();
+    const bool c_mounted = (cmret == ESP_OK);
     FILE *f = fopen(path, "r");
     if (!f) {
+        if (c_mounted) bsp_sdcard_unmount();
         free(big);
         char b[128];
         snprintf(b, sizeof(b), "Chưa có chuẩn cho FW này (/%s) - bấm LƯU CHUẨN khi gặp máy OK", name);
@@ -1010,6 +1014,7 @@ void onCompareBaseline(lv_event_t *)
     static char ref[1024];
     size_t rl = fread(ref, 1, sizeof(ref) - 1, f);
     fclose(f);
+    if (c_mounted) bsp_sdcard_unmount();
     ref[rl] = '\0';
     static char cur[1024];
     bbFingerprint(big, cur, sizeof(cur));
@@ -1055,8 +1060,18 @@ void onSave(lv_event_t *)
         setStatus("Chưa có log để lưu", C_WARN);
         return;
     }
-    // Đặt tên tăng dần theo thứ tự: bblog_NNN.txt ở gốc thẻ SD.
-    // Lấy số LỚN NHẤT đang có + 1 (không lấp chỗ trống -> giữ đúng thứ tự thời gian).
+    // Giữ thẻ mount suốt vòng tìm tên + ghi. (saveBufferToSd tự mount rồi UNMOUNT mỗi
+    // lần gọi; nếu không tự giữ mount ở đây, stat() chạy lúc thẻ chưa mount sẽ luôn báo
+    // "không tồn tại" -> luôn ra bblog_000.) ESP_ERR_INVALID_STATE = thẻ đã mount sẵn.
+    const esp_err_t mret = bsp_sdcard_mount();
+    const bool we_mounted = (mret == ESP_OK);
+    if (mret != ESP_OK && mret != ESP_ERR_INVALID_STATE) {
+        free(big);
+        setStatus("Không mount được thẻ SD", C_RED);
+        return;
+    }
+
+    // Đặt tên tăng dần theo thứ tự: lấy số LỚN NHẤT đang có + 1 (không lấp chỗ trống).
     char name[40] = "";
     int next = 0;
     for (int k = 0; k < 1000; ++k) {
@@ -1072,8 +1087,10 @@ void onSave(lv_event_t *)
     } else {
         snprintf(name, sizeof(name), "bblog_%03d.txt", next);
     }
+    // saveBufferToSd sẽ thấy thẻ đã mount (INVALID_STATE) -> không unmount; ta tự unmount sau.
     const esp_err_t r = HCCEeprom::saveBufferToSd(name, (const uint8_t *)big, (size_t)n);
     free(big);
+    if (we_mounted) bsp_sdcard_unmount();
     if (r == ESP_OK) {
         char b[80];
         snprintf(b, sizeof(b), "Đã lưu %d byte -> /%s", n, name);
