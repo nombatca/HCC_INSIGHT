@@ -16,11 +16,13 @@ Thiết bị đọc UART (màn **UART ANALYZE**) dùng chung mạch chuyển m�
 ### iPhone 15 Pro Max - baseband (Qualcomm SDX70 "Olympic")
 Đầu nối B2B của khối baseband:
 
-| Net trên main | -> dây rig | GPIO |
+| Nhãn trên main | -> dây rig | GPIO |
 |---|---|---|
-| `UART_B2B_FROM_BB` (baseband phát ra) | SDATA | GPIO3 (RX) |
-| `UART_B2B_TO_BB` (vào baseband) | SCLK | GPIO2 (TX) |
+| `TXD` / `UART_B2B_TO_BB` | SDATA | GPIO3 (RX - nhận log) |
+| `RXD` / `UART_B2B_FROM_BB` | SCLK | GPIO2 (TX - gửi, nút GỬI CR) |
 
+- Điều then chốt: **dây SDATA/GPIO3 là chiều NHẬN (đọc log)**, dây SCLK/GPIO2 là chiều gửi.
+  Trên board có thể ghi `TXD`/`RXD` hoặc `TO_BB`/`FROM_BB`; cắm chân mang log boot vào SDATA.
 - Baud 115200. Log ra là **boot log modem Qualcomm** (flashless, nạp qua PCIe + Sahara từ AP).
 - **Cần AP sống + boot** thì modem mới được nạp để có log.
 - Ghi chú: 16PM/14PM trước đây "câm" nhiều khả năng do **sai chân**, không phải fuse. Tìm net

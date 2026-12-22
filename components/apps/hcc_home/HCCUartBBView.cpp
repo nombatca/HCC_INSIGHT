@@ -1243,9 +1243,10 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_t *t = label(root, "UART ANALYZE", &lv_font_be_vietnam_28, C_TEXT);
     lv_obj_set_pos(t, M, 10);
 
-    char sub[200];
+    char sub[220];
     snprintf(sub, sizeof(sub),
-             "TXD->SDATA GPIO%d (nhận). RXD->SCLK GPIO2 (gửi, nút GỬI CR). Qua shifter 1,8V + GND chung.",
+             "TXD / TO_BB -> dây SDATA (GPIO%d, nhận log).  RXD / FROM_BB -> dây SCLK (GPIO2, gửi - nút GỬI CR)."
+             "  Qua shifter 1,8V + GND chung.",
              HCCUartBB::rxPin());
     lv_obj_t *lp = label(root, sub, &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_pos(lp, M, 50);
