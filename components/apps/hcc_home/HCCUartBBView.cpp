@@ -245,6 +245,29 @@ bool copyAfter(const char *log, const char *key, char stop, char *dst, int dcap)
     return true;
 }
 
+// Tìm key, rồi lấy phần sau dấu "= " gần nhất (cùng dòng). Dùng cho "Serial Number @ .. = 0x..".
+bool copyEqValue(const char *log, const char *key, char *dst, int dcap)
+{
+    const char *p = strstr(log, key);
+    if (!p || dcap <= 0) {
+        if (dcap > 0) dst[0] = '\0';
+        return false;
+    }
+    const char *eq = strstr(p, "= ");
+    if (!eq || (eq - p) > 80) {
+        dst[0] = '\0';
+        return false;
+    }
+    eq += 2;
+    int i = 0;
+    while (*eq && *eq != '\r' && *eq != '\n' && i < dcap - 1) {
+        dst[i++] = *eq++;
+    }
+    dst[i] = '\0';
+    while (i > 0 && (dst[i - 1] == ' ' || dst[i - 1] == '\t')) dst[--i] = '\0';
+    return i > 0;
+}
+
 void analyzeLog(const char *log, char *out, int cap)
 {
     int n = 0;
@@ -313,18 +336,46 @@ void analyzeLog(const char *log, char *out, int cap)
         }
 
         n += snprintf(out + n, cap - n, "\n----- CÁC TẦNG (BASEBAND) -----\n");
-        n += snprintf(out + n, cap - n, "Loại     : %s\n",
+        n += snprintf(out + n, cap - n, "Loai     : %s\n",
                       olympic ? "iPhone 15 (Qualcomm SDX70 Olympic)" : "Modem Qualcomm");
-        n += snprintf(out + n, cap - n, "PMIC modem: %s\n", pmicBB ? "OK" : "chưa thấy");
+        n += snprintf(out + n, cap - n, "PMIC modem: %s\n", pmicBB ? "OK" : "chua thay");
         if (copyAfter(log, "Rank 0 size = ", ',', fld, sizeof(fld)) && fld[0]) {
-            n += snprintf(out + n, cap - n, "DDR modem : OK - Rank0 %s\n", fld);
+            char dt[24];
+            copyAfter(log, "Device Type = ", '\0', dt, sizeof(dt));
+            n += snprintf(out + n, cap - n, "DDR modem : OK - Rank0 %s%s%s\n", fld,
+                          dt[0] ? ", type " : "", dt);
         } else {
-            n += snprintf(out + n, cap - n, "DDR modem : %s\n", ddrAbort ? "LỖI" : "chưa rõ");
+            n += snprintf(out + n, cap - n, "DDR modem : %s\n", ddrAbort ? "LOI" : "chua ro");
         }
         n += snprintf(out + n, cap - n, "PCIe/Sahara: %s\n",
-                      saharaResp ? "OK (AP nạp được firmware)" : (saharaSent ? "LỖI (gửi, không phản hồi)" : "chưa thấy"));
-        n += snprintf(out + n, cap - n, "Q6 (DSP)  : %s\n", q6 ? "nạp" : "chưa");
-        n += snprintf(out + n, cap - n, "SBL1 End  : %s\n", sblEnd ? "qua (boot modem xong)" : "chưa");
+                      saharaResp ? "OK (AP nap duoc firmware)" : (saharaSent ? "LOI (gui, khong phan hoi)" : "chua thay"));
+        n += snprintf(out + n, cap - n, "Q6 (DSP)  : %s\n", q6 ? "nap" : "chua");
+        n += snprintf(out + n, cap - n, "SBL1 End  : %s\n", sblEnd ? "qua (boot modem xong)" : "chua");
+
+        // ----- Thông tin nhận dạng + dữ liệu RF/EFS -----
+        n += snprintf(out + n, cap - n, "\n----- THONG TIN KHOI BB -----\n");
+        if (copyEqValue(log, "Serial Number", fld, sizeof(fld)) && fld[0]) {
+            n += snprintf(out + n, cap - n, "Serial chip: %s\n", fld);
+        }
+        if (copyAfter(log, "SBL1 BUILD @ ", '\0', fld, sizeof(fld)) && fld[0]) {
+            n += snprintf(out + n, cap - n, "FW build : %s\n", fld);
+        }
+        if (copyAfter(log, "PM: PON by ", '\0', fld, sizeof(fld)) && fld[0]) {
+            n += snprintf(out + n, cap - n, "Ly do PON: %s\n", fld);
+        }
+        if (copyAfter(log, "Manufacturer ID = ", ',', fld, sizeof(fld)) && fld[0]) {
+            n += snprintf(out + n, cap - n, "RAM vendor: MID %s (1=Samsung,6=SK Hynix,ff=Micron)\n", fld);
+        }
+        // Dữ liệu RF / hiệu chuẩn / EFS - liên quan song, IMEI, bang tan
+        n += snprintf(out + n, cap - n, "RFCAL/RF : %s\n",
+                      strstr(log, "RFCAL -  Image Loaded") ? "nap (hieu chuan RF)" : "chua/thieu");
+        n += snprintf(out + n, cap - n, "BBCFG    : %s\n",
+                      strstr(log, "BBCFG -  Image Loaded") ? "nap (cau hinh bang tan)" : "chua/thieu");
+        n += snprintf(out + n, cap - n, "EFS (IMEI/NV): %s\n",
+                      strstr(log, "EFS1_BOOT -  Image Loaded") ? "nap" : "chua/thieu");
+        n += snprintf(out + n, cap - n, "ACDB/APPS: %s / %s\n",
+                      strstr(log, "ACDB_BOOT -  Image Loaded") ? "nap" : "chua",
+                      strstr(log, "APPS_BOOT -  Image Loaded") ? "nap" : "chua");
         return;
     }
 
@@ -449,7 +500,7 @@ void onAnalyze(lv_event_t *)
         if (big[i] == '\0') big[i] = ' ';
     }
     big[nn] = '\0';
-    static char diag[1700];
+    static char diag[2400];
     analyzeLog(big, diag, sizeof(diag));
     free(big);
     openDiag(diag);
