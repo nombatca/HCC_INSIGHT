@@ -16,6 +16,7 @@ namespace {
 
 const lv_color_t C_BG = lv_color_hex(0x101820);
 const lv_color_t C_PANEL = lv_color_hex(0x0A1016);
+const lv_color_t C_PANEL2 = lv_color_hex(0x14202B);
 const lv_color_t C_TEXT = lv_color_hex(0xFFFFFF);
 const lv_color_t C_MUTED = lv_color_hex(0xB8C5CF);
 const lv_color_t C_GREEN = lv_color_hex(0x3DDC84);
