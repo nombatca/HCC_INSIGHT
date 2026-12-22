@@ -625,13 +625,40 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
             addRow(r, "Khởi động lặp", ST_WARN, pm, det);
         }
 
+        // ----- Hiệu năng / PCIe (hàng xám thông tin) -----
+        {
+            char ddrf[24] = "", thr[24] = "", pm[64];
+            copyAfter(log, "DDR Frequency, ", '\0', ddrf, sizeof(ddrf));
+            copyAfter(log, "Flash Throughput, ", ' ', thr, sizeof(thr));
+            long md = lineLeadNum(log, "bootable_media_detect_success_timestamp");
+            snprintf(pm, sizeof(pm), "PCIe %s%s", thr[0] ? thr : "?", thr[0] ? " KB/s" : "");
+            snprintf(det, sizeof(det),
+                     "Tốc độ nạp PCIe (AP->modem): %s KB/s\nDDR tần số cuối: %s\nThời gian dò media/PCIe: %.2fs%s",
+                     thr[0] ? thr : "?", ddrf[0] ? ddrf : "?", md > 0 ? md / 1000000.0 : 0.0,
+                     md > 3000000 ? "  (hơi lâu - AP chậm bắt tay)" : "");
+            addRow(r, "Hiệu năng / PCIe", ST_GRAY, pm, det);
+        }
+
         // ----- Nhận dạng (hàng xám thông tin) -----
         if (copyEqValue(log, "Serial Number", fld, sizeof(fld)) && fld[0]) {
+            char jt[24] = "", var[40] = "", plat[16] = "";
+            copyEqValue(log, "JTAG ID", jt, sizeof(jt));
+            copyAfter(log, "IMAGE_VARIANT_STRING=", '\0', var, sizeof(var));
+            copyAfter(log, "Platform ID:", ',', plat, sizeof(plat));
             a[0] = '\0';
             copyAfter(log, "QC_IMAGE_VERSION_STRING=", '\0', a, sizeof(a));
-            snprintf(det, sizeof(det), "Serial chip modem: %s\nFirmware: %s", fld, a[0] ? a : "?");
+            snprintf(det, sizeof(det),
+                     "Serial chip modem: %s\nJTAG/silicon ID: %s\nBiến thể SoC: %s   Platform ID: %s\nFirmware: %s",
+                     fld, jt[0] ? jt : "?", var[0] ? var : "?", plat[0] ? plat : "?", a[0] ? a : "?");
             addRow(r, "Nhận dạng", ST_GRAY, fld, det);
         }
+
+        // ----- Ghi chú: RFFE / IMEI KHÔNG nằm trong log boot này -----
+        addRow(r, "Ghi chú (RFFE/IMEI)", ST_GRAY, "không có trong log boot",
+               "Log boot XBL này KHÔNG chứa RFFE hay IMEI.\n"
+               "- RFFE: là bus MIPI riêng (PA/tuner) -> dùng mục SCAN RFFE của máy để quét USID.\n"
+               "- IMEI: nằm trong EFS/NV của modem, phải đọc bằng QXDM/QPST qua USB DIAG. "
+               "Log chỉ xác nhận EFS nạp được, KHÔNG đọc ra IMEI.");
         return;
     }
 
