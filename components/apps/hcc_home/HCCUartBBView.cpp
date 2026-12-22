@@ -268,7 +268,108 @@ bool copyEqValue(const char *log, const char *key, char *dst, int dcap)
     return i > 0;
 }
 
-void analyzeLog(const char *log, char *out, int cap)
+// Chép nguyên dòng log chứa needle (cho "dòng lỗi gốc").
+bool copyLineWith(const char *log, const char *needle, char *dst, int dcap)
+{
+    const char *p = strstr(log, needle);
+    if (!p || dcap <= 0) {
+        if (dcap > 0) dst[0] = '\0';
+        return false;
+    }
+    const char *s = p;
+    while (s > log && s[-1] != '\n' && s[-1] != '\r') --s;  // về đầu dòng
+    int i = 0;
+    while (s[i] && s[i] != '\r' && s[i] != '\n' && i < dcap - 1) {
+        dst[i] = s[i];
+        ++i;
+    }
+    dst[i] = '\0';
+    return true;
+}
+
+// Trạng thái 1 khối image Qualcomm: "<KEY> -  Image Load, Start" và "... Image Loaded, Delta - (N Bytes)".
+// size = số byte (-1 nếu không có); time_us = D-time trên dòng Loaded (-1 nếu không có).
+struct BlockStat {
+    bool started;
+    bool loaded;
+    long size;
+    long time_us;
+};
+BlockStat blockStat(const char *log, const char *key)
+{
+    BlockStat b = {false, false, -1, -1};
+    char buf[96];
+    snprintf(buf, sizeof(buf), "%s -  Image Load, Start", key);
+    b.started = strstr(log, buf) != nullptr;
+    snprintf(buf, sizeof(buf), "%s -  Image Loaded", key);
+    const char *p = strstr(log, buf);
+    b.loaded = p != nullptr;
+    if (p) {
+        const char *d = strchr(p, '(');
+        if (d) b.size = strtol(d + 1, nullptr, 10);
+        // D-time: số đầu tiên trên dòng ("D -   NNNN - KEY - ...")
+        const char *s = p;
+        while (s > log && s[-1] != '\n' && s[-1] != '\r') --s;
+        while (*s && !(*s >= '0' && *s <= '9')) ++s;
+        if (*s) b.time_us = strtol(s, nullptr, 10);
+    }
+    return b;
+}
+
+// Số dẫn đầu (timestamp/delta) của dòng chứa needle; -1 nếu không có.
+long lineLeadNum(const char *log, const char *needle)
+{
+    const char *p = strstr(log, needle);
+    if (!p) return -1;
+    const char *s = p;
+    while (s > log && s[-1] != '\n' && s[-1] != '\r') --s;
+    while (*s && !(*s >= '0' && *s <= '9')) ++s;
+    return *s ? strtol(s, nullptr, 10) : -1;
+}
+
+void fmtSize(long b, char *o, int c)
+{
+    if (b < 0) snprintf(o, c, "?");
+    else if (b >= 1048576) snprintf(o, c, "%.1fMB", b / 1048576.0);
+    else if (b >= 1024) snprintf(o, c, "%ldKB", b / 1024);
+    else snprintf(o, c, "%ldB", b);
+}
+
+// Vân tay chuẩn (bền giữa các lần boot - chỉ trạng thái/size, KHÔNG timestamp) để lưu/so chuẩn.
+int bbFingerprint(const char *log, char *out, int cap)
+{
+    int n = 0;
+    char fw[64] = "";
+    copyAfter(log, "QC_IMAGE_VERSION_STRING=", '\0', fw, sizeof(fw));
+    n += snprintf(out + n, cap - n, "FW=%s\n", fw[0] ? fw : "?");
+    n += snprintf(out + n, cap - n, "SBL1END=%d\n", strstr(log, "SBL1, End") ? 1 : 0);
+    n += snprintf(out + n, cap - n, "SAHARA=%d\n", strstr(log, "Hello Response Received") ? 1 : 0);
+    n += snprintf(out + n, cap - n, "DDR=%d\n", strstr(log, "Rank 0 size =") ? 1 : 0);
+    static const char *keys[] = {"AOP_BOOT", "QSEE_BOOT", "QHEE_BOOT", "EFS1_BOOT", "RFCAL",
+                                 "BBCFG",    "RFPAC",     "Q6_BOOT",   "APPS_BOOT"};
+    for (const char *k : keys) {
+        BlockStat b = blockStat(log, k);
+        n += snprintf(out + n, cap - n, "%s=%ld\n", k, b.loaded ? b.size : (long)-1);
+    }
+    return n;
+}
+
+// Tên file chuẩn trên thẻ, theo firmware: uart_ref_<fw sạch>.txt
+void baselineName(const char *log, char *out, int cap)
+{
+    char fw[64] = "";
+    copyAfter(log, "QC_IMAGE_VERSION_STRING=", '\0', fw, sizeof(fw));
+    char safe[40];
+    int j = 0;
+    for (int i = 0; fw[i] && j < (int)sizeof(safe) - 1; ++i) {
+        char c = fw[i];
+        if ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) safe[j++] = c;
+    }
+    safe[j] = '\0';
+    snprintf(out, cap, "uart_ref_%s.txt", safe[0] ? safe : "default");
+}
+
+void analyzeLog(const char *log, char *out, int cap, bool truncated)
 {
     int n = 0;
     if (!log || !log[0]) {
@@ -293,92 +394,152 @@ void analyzeLog(const char *log, char *out, int cap)
 
     char fld[64];
 
-    n += snprintf(out + n, cap - n, "===== CHẨN ĐOÁN =====\n");
-
-    // ---- Log BASEBAND (modem Qualcomm: iPhone 15 "Olympic"/SDX70, modem Samsung...) ----
-    // Modem flashless boot qua PCIe + giao thức Sahara (AP nạp firmware cho modem).
+    // ---- Log BASEBAND Qualcomm (iPhone 15 Pro Max "Olympic"/X70, hoặc modem Qualcomm khác) ----
+    // Modem flashless boot qua PCIe + giao thức Sahara (AP nạp firmware cho modem). Tách S/B/D.
     const bool isBaseband = strstr(log, "Olympic") || strstr(log, "Sahara:") ||
                             strstr(log, "Q6_BOOT") || strstr(log, "BBCFG") ||
                             strstr(log, "Boot Interface: PCIe");
     if (isBaseband) {
+        const bool olympic = strstr(log, "Olympic") != nullptr;
         const bool saharaSent = strstr(log, "Sahara: Hello pkt sent") != nullptr;
         const bool saharaResp = strstr(log, "Hello Response Received") != nullptr;
-        const bool q6 = strstr(log, "Q6_BOOT") != nullptr;
-        const bool olympic = strstr(log, "Olympic") != nullptr;
-        const bool pmicBB = strstr(log, "pm_driver_init") || strstr(log, "PMIC A:");
+        const bool hdr = strstr(log, "QC_IMAGE_VERSION") || strstr(log, "Format: Log Type");
+        const bool cut = truncated || !hdr;  // log bị cắt (vượt buffer / thiếu phần đầu)
+        const BlockStat q6 = blockStat(log, "Q6_BOOT");
+        char line[128], sz[24];
 
-        if (ddrAbort) {
-            n += snprintf(out + n, cap - n, "[LỖI] RAM modem (DDR)\n");
-            n += snprintf(out + n, cap - n, "-> DDR của baseband lỗi khi train. Kiểm nguồn RAM modem / làm lại chân.\n");
-        } else if (authFail) {
-            n += snprintf(out + n, cap - n, "[LỖI] Xác thực firmware modem (Auth)\n");
-            n += snprintf(out + n, cap - n, "-> Image baseband không qua chữ ký: firmware modem hỏng/sai -> nạp lại baseband.\n");
-        } else if (saharaSent && !saharaResp) {
-            n += snprintf(out + n, cap - n, "[LỖI] Link PCIe AP<->modem (Sahara)\n");
+        n += snprintf(out + n, cap - n, "===== BASEBAND: %s =====\n",
+                      olympic ? "iPhone 15 Pro Max (Qualcomm X70 Olympic)" : "Modem Qualcomm");
+
+        if (cut) {
             n += snprintf(out + n, cap - n,
-                          "-> Modem gửi 'Sahara Hello' nhưng KHÔNG có phản hồi: AP không nạp được firmware cho "
-                          "modem. Kiểm đường PCIe modem, nguồn modem, đầu nối B2B. (Hay gặp: mất sóng/no service.)\n");
-        } else if (!sblEnd) {
-            n += snprintf(out + n, cap - n, "[LỖI] Modem dừng giữa chừng\n");
-            n += snprintf(out + n, cap - n,
-                          "-> Nạp firmware chưa tới 'SBL1, End'. Xem image cuối nạp được (RFCAL/BBCFG/Q6/APPS) "
-                          "để khoanh tầng lỗi.\n");
-        } else {
-            n += snprintf(out + n, cap - n, "[OK] Baseband XBL khỏe\n");
-            n += snprintf(out + n, cap - n,
-                          "-> Nguồn/RAM/PCIe/nạp firmware%s đều đạt, tới SBL1 End. Lỗi (nếu có) ở tầng modem "
-                          "runtime (MPSS/Q6) sau XBL, hoặc phần RF/anten.\n", q6 ? " + Q6(DSP modem)" : "");
+                          "[!] LOG BI CAT (vuot buffer 16384B hoac thieu dau log)\n"
+                          "-> Chi phan tich phan CUOI. Khoi 'khong thay' co the do bi cat, KHONG ket luan la "
+                          "loi IC. Bat lai tu luc bat nguon de co tron log.\n\n");
         }
 
+        // ---- Kết luận chính (ưu tiên lỗi thật; log cắt thì không kết luận thiếu = lỗi) ----
+        if (ddrAbort) {
+            n += snprintf(out + n, cap - n, "[LOI] RAM modem (DDR)\n");
+            if (copyLineWith(log, "DDR_ABORT", line, sizeof(line)) && line[0])
+                n += snprintf(out + n, cap - n, "  goc: %s\n", line);
+            n += snprintf(out + n, cap - n, "-> DDR baseband loi khi train. Kiem nguon RAM modem / lam lai chan.\n");
+        } else if (authFail) {
+            n += snprintf(out + n, cap - n, "[LOI] Xac thuc firmware modem (Auth)\n");
+            if (copyLineWith(log, "fail", line, sizeof(line)) && line[0])
+                n += snprintf(out + n, cap - n, "  goc: %s\n", line);
+            n += snprintf(out + n, cap - n, "-> Image khong qua chu ky: firmware modem hong/sai -> nap lai baseband.\n");
+        } else if (saharaSent && !saharaResp) {
+            n += snprintf(out + n, cap - n, "[LOI] Link PCIe AP<->modem (Sahara)\n");
+            n += snprintf(out + n, cap - n,
+                          "-> Modem gui 'Sahara Hello' nhung KHONG co phan hoi: AP khong nap duoc firmware. "
+                          "Kiem duong PCIe modem, nguon modem, dau noi B2B. (Hay gap: mat song/no service.)\n");
+        } else if (!sblEnd) {
+            if (cut) {
+                n += snprintf(out + n, cap - n, "[?] Chua thay 'SBL1 End' - nhung LOG BI CAT nen chua ket luan.\n");
+            } else {
+                n += snprintf(out + n, cap - n, "[LOI] Modem dung giua chung (chua toi SBL1 End)\n");
+                n += snprintf(out + n, cap - n, "-> Xem bang KHOI ben duoi: khoi cuoi 'nap' la diem dung -> khoanh tang do.\n");
+            }
+        } else {
+            n += snprintf(out + n, cap - n, "[OK] SBL1 HOAN TAT\n");
+            n += snprintf(out + n, cap - n,
+                          "-> Chi xac nhan XONG SBL1 (nguon/RAM/PCIe/nap firmware%s dat). "
+                          "KHONG khang dinh song tot: song/IMEI phu thuoc tang MPSS runtime + RF/anten sau XBL.\n",
+                          q6.loaded ? "+Q6" : "");
+        }
         if (boots > 1) {
             n += snprintf(out + n, cap - n,
-                          "\n[Lặp %d lần] Có thể AP đang re-init modem (bình thường), hoặc modem reset lặp.\n", boots);
+                          "\n[Lap %d lan] Co the AP re-init modem (binh thuong), hoac modem reset lap.\n", boots);
         }
 
-        n += snprintf(out + n, cap - n, "\n----- CÁC TẦNG (BASEBAND) -----\n");
-        n += snprintf(out + n, cap - n, "Loai     : %s\n",
-                      olympic ? "iPhone 15 (Qualcomm SDX70 Olympic)" : "Modem Qualcomm");
-        n += snprintf(out + n, cap - n, "PMIC modem: %s\n", pmicBB ? "OK" : "chua thay");
-        if (copyAfter(log, "Rank 0 size = ", ',', fld, sizeof(fld)) && fld[0]) {
-            char dt[24];
-            copyAfter(log, "Device Type = ", '\0', dt, sizeof(dt));
-            n += snprintf(out + n, cap - n, "DDR modem : OK - Rank0 %s%s%s\n", fld,
-                          dt[0] ? ", type " : "", dt);
-        } else {
-            n += snprintf(out + n, cap - n, "DDR modem : %s\n", ddrAbort ? "LOI" : "chua ro");
-        }
+        // ---- Phân tích từng khối: trạng thái / kích thước / thời gian ----
+        n += snprintf(out + n, cap - n, "\n----- KHOI (trang thai / size / thoi gian) -----\n");
         n += snprintf(out + n, cap - n, "PCIe/Sahara: %s\n",
-                      saharaResp ? "OK (AP nap duoc firmware)" : (saharaSent ? "LOI (gui, khong phan hoi)" : "chua thay"));
-        n += snprintf(out + n, cap - n, "Q6 (DSP)  : %s\n", q6 ? "nap" : "chua");
-        n += snprintf(out + n, cap - n, "SBL1 End  : %s\n", sblEnd ? "qua (boot modem xong)" : "chua");
+                      saharaResp ? "OK (AP nap duoc)" : (saharaSent ? "LOI (gui, khong phan hoi)" : "chua thay"));
+        {
+            long t = lineLeadNum(log, "SBL1, Delta");
+            if (sblEnd && t > 0)
+                n += snprintf(out + n, cap - n, "SBL1       : Start..End, %.2fs\n", t / 1000000.0);
+            else
+                n += snprintf(out + n, cap - n, "SBL1       : %s\n", hasSbl1 ? "Start (chua End)" : "chua thay");
+        }
+        if (copyAfter(log, "PMIC A:", '\0', fld, sizeof(fld)) && fld[0]) {
+            char pon[32] = "", spmi[24] = "";
+            copyAfter(log, "PM: PON by ", '\0', pon, sizeof(pon));
+            copyAfter(log, "Device Init # SPMI Transn: ", '\0', spmi, sizeof(spmi));
+            n += snprintf(out + n, cap - n, "PMIC/SPMI  : A:%s  PON=%s  SPMI=%s\n", fld, pon[0] ? pon : "?", spmi[0] ? spmi : "?");
+        } else {
+            n += snprintf(out + n, cap - n, "PMIC/SPMI  : chua thay\n");
+        }
+        if (ddrAbort) {
+            n += snprintf(out + n, cap - n, "DDR modem  : LOI (DDR_ABORT)\n");
+        } else if (copyAfter(log, "Rank 0 size = ", ',', fld, sizeof(fld)) && fld[0]) {
+            char tr[24] = "";
+            copyAfter(log, "Frequency = ", '\0', tr, sizeof(tr));
+            n += snprintf(out + n, cap - n, "DDR modem  : Rank0 %s  train %s\n", fld, tr[0] ? tr : "?");
+        } else {
+            n += snprintf(out + n, cap - n, "DDR modem  : chua thay\n");
+        }
+        // Các khối image chính
+        static const struct {
+            const char *key;
+            const char *label;
+        } kRows[] = {
+            {"AOP_BOOT", "AOP"},         {"QSEE_BOOT", "QSEE(TZ)"}, {"QHEE_BOOT", "QHEE"},
+            {"EFS1_BOOT", "EFS(IMEI/NV)"}, {"RFCAL", "RFCAL(cal RF)"}, {"BBCFG", "BBCFG(bang tan)"},
+            {"RFPAC", "RFPAC"},          {"Q6_BOOT", "Q6(DSP)"},    {"APPS_BOOT", "APPS"},
+        };
+        for (const auto &r : kRows) {
+            BlockStat b = blockStat(log, r.key);
+            if (b.loaded) {
+                fmtSize(b.size, sz, sizeof(sz));
+                if (b.time_us > 0)
+                    n += snprintf(out + n, cap - n, "%s: nap %s (%ldms)\n", r.label, sz, b.time_us / 1000);
+                else
+                    n += snprintf(out + n, cap - n, "%s: nap %s\n", r.label, sz);
+            } else if (b.started) {
+                n += snprintf(out + n, cap - n, "%s: BAT DAU nhung CHUA xong %s\n", r.label, cut ? "(log cat?)" : "<-DUNG O DAY");
+            } else {
+                n += snprintf(out + n, cap - n, "%s: khong thay%s\n", r.label, cut ? " (co the do log cat)" : "");
+            }
+        }
 
-        // ----- Thông tin nhận dạng + dữ liệu RF/EFS -----
-        n += snprintf(out + n, cap - n, "\n----- THONG TIN KHOI BB -----\n");
-        if (copyEqValue(log, "Serial Number", fld, sizeof(fld)) && fld[0]) {
+        // ---- Thông tin nhận dạng ----
+        n += snprintf(out + n, cap - n, "\n----- THONG TIN -----\n");
+        if (copyEqValue(log, "Serial Number", fld, sizeof(fld)) && fld[0])
             n += snprintf(out + n, cap - n, "Serial chip: %s\n", fld);
+        if (copyAfter(log, "SBL1 BUILD @ ", '\0', fld, sizeof(fld)) && fld[0])
+            n += snprintf(out + n, cap - n, "FW build   : %s\n", fld);
+        if (copyAfter(log, "QC_IMAGE_VERSION_STRING=", '\0', fld, sizeof(fld)) && fld[0])
+            n += snprintf(out + n, cap - n, "FW ver     : %s\n", fld);
+        if (copyAfter(log, "Manufacturer ID = ", ',', fld, sizeof(fld)) && fld[0])
+            n += snprintf(out + n, cap - n, "RAM vendor : MID %s (1=Samsung,6=SKHynix,ff=Micron)\n", fld);
+
+        // ---- Gợi ý kiểm tra theo khối lỗi (không kết luận khi log cắt) ----
+        n += snprintf(out + n, cap - n, "\n----- GOI Y -----\n");
+        if (ddrAbort) {
+            n += snprintf(out + n, cap - n, "RAM modem loi: lam lai chan/dong lai PoP vung RAM modem.\n");
+        } else if (saharaSent && !saharaResp) {
+            n += snprintf(out + n, cap - n, "Link PCIe: do duong PCIe modem, tu dien, nguon modem, dau noi B2B.\n");
+        } else if (!q6.loaded && !cut) {
+            n += snprintf(out + n, cap - n, "Q6(DSP) chua nap: soi nguon modem + buoc truoc Q6 (ACDB/BBCFG).\n");
+        } else if (!blockStat(log, "RFCAL").loaded && !cut) {
+            n += snprintf(out + n, cap - n, "RFCAL thieu: cal RF loi -> song yeu. Kiem EFS/RFCAL, QXDM doc QCN.\n");
+        } else if (sblEnd) {
+            n += snprintf(out + n, cap - n, "XBL du. Neu mat song/IMEI: soi tang MPSS/RF/anten hoac dung QXDM (USB diag).\n");
+        } else if (cut) {
+            n += snprintf(out + n, cap - n, "Log bi cat: bat lai tron log truoc khi ket luan.\n");
         }
-        if (copyAfter(log, "SBL1 BUILD @ ", '\0', fld, sizeof(fld)) && fld[0]) {
-            n += snprintf(out + n, cap - n, "FW build : %s\n", fld);
-        }
-        if (copyAfter(log, "PM: PON by ", '\0', fld, sizeof(fld)) && fld[0]) {
-            n += snprintf(out + n, cap - n, "Ly do PON: %s\n", fld);
-        }
-        if (copyAfter(log, "Manufacturer ID = ", ',', fld, sizeof(fld)) && fld[0]) {
-            n += snprintf(out + n, cap - n, "RAM vendor: MID %s (1=Samsung,6=SK Hynix,ff=Micron)\n", fld);
-        }
-        // Dữ liệu RF / hiệu chuẩn / EFS - liên quan song, IMEI, bang tan
-        n += snprintf(out + n, cap - n, "RFCAL/RF : %s\n",
-                      strstr(log, "RFCAL -  Image Loaded") ? "nap (hieu chuan RF)" : "chua/thieu");
-        n += snprintf(out + n, cap - n, "BBCFG    : %s\n",
-                      strstr(log, "BBCFG -  Image Loaded") ? "nap (cau hinh bang tan)" : "chua/thieu");
-        n += snprintf(out + n, cap - n, "EFS (IMEI/NV): %s\n",
-                      strstr(log, "EFS1_BOOT -  Image Loaded") ? "nap" : "chua/thieu");
-        n += snprintf(out + n, cap - n, "ACDB/APPS: %s / %s\n",
-                      strstr(log, "ACDB_BOOT -  Image Loaded") ? "nap" : "chua",
-                      strstr(log, "APPS_BOOT -  Image Loaded") ? "nap" : "chua");
         return;
     }
 
+    // ---- Log AP (Qualcomm Waipio / Samsung... ) ----
+    n += snprintf(out + n, cap - n, "===== CHẨN ĐOÁN (AP) =====\n");
+    if (truncated) {
+        n += snprintf(out + n, cap - n,
+                      "[!] Log có thể bị cắt (vượt buffer 16384B) - chỉ phân tích phần cuối.\n\n");
+    }
     if (ddrAbort) {
         n += snprintf(out + n, cap - n, "[LỖI] RAM / DDR\n");
         if (copyAfter(log, "CHANNEL=", ',', fld, sizeof(fld)) && fld[0]) {
@@ -447,6 +608,9 @@ void onCloseDiag(lv_event_t *)
     }
 }
 
+void onSaveBaseline(lv_event_t *);     // lưu vân tay log hiện tại làm chuẩn (theo firmware)
+void onCompareBaseline(lv_event_t *);  // so log hiện tại với chuẩn -> điểm khác đầu tiên
+
 void openDiag(const char *text)
 {
     if (v.diag_dialog) {
@@ -479,8 +643,12 @@ void openDiag(const char *text)
     lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(body, 0, 36);
 
+    lv_obj_t *luu = button(ov, "LƯU CHUẨN", 190, 50, lv_color_hex(0x1E7A5A), onSaveBaseline);
+    lv_obj_align(luu, LV_ALIGN_BOTTOM_MID, -270, -8);
+    lv_obj_t *so = button(ov, "SO CHUẨN", 180, 50, lv_color_hex(0x2A6A8A), onCompareBaseline);
+    lv_obj_align(so, LV_ALIGN_BOTTOM_MID, -60, -8);
     lv_obj_t *close = button(ov, "ĐÓNG", 150, 50, C_BTN, onCloseDiag);
-    lv_obj_align(close, LV_ALIGN_BOTTOM_MID, 0, -8);
+    lv_obj_align(close, LV_ALIGN_BOTTOM_MID, 150, -8);
 }
 
 void onAnalyze(lv_event_t *)
@@ -500,10 +668,111 @@ void onAnalyze(lv_event_t *)
         if (big[i] == '\0') big[i] = ' ';
     }
     big[nn] = '\0';
-    static char diag[2400];
-    analyzeLog(big, diag, sizeof(diag));
+    // Log bị cắt: tổng byte đã nhận vượt phần còn giữ trong vòng đệm (16384B) -> mất phần đầu.
+    const bool truncated = HCCUartBB::totalBytes() > (uint32_t)nn;
+    static char diag[4096];
+    analyzeLog(big, diag, sizeof(diag), truncated);
     free(big);
     openDiag(diag);
+}
+
+// Đọc log hiện tại vào big (đã thay NUL, kết thúc '\0'). Trả số byte (-1 nếu không có/hết RAM).
+int readCurLog(char *big, int cap)
+{
+    int nn = HCCUartBB::readTail(big, cap);
+    if (nn <= 0) return nn <= 0 ? 0 : nn;
+    if (nn > cap) nn = cap;
+    for (int i = 0; i < nn; ++i)
+        if (big[i] == '\0') big[i] = ' ';
+    big[nn] = '\0';
+    return nn;
+}
+
+// LƯU CHUẨN: ghi vân tay log hiện tại ra thẻ, tên theo firmware (uart_ref_<fw>.txt).
+void onSaveBaseline(lv_event_t *)
+{
+    const int cap = 16384;
+    char *big = (char *)malloc(cap + 1);
+    if (!big) {
+        setStatus("Hết RAM", C_RED);
+        return;
+    }
+    int nn = readCurLog(big, cap);
+    if (nn <= 0) {
+        free(big);
+        setStatus("Chưa có log để lưu chuẩn", C_WARN);
+        return;
+    }
+    char name[48];
+    baselineName(big, name, sizeof(name));
+    static char fp[1024];
+    int fl = bbFingerprint(big, fp, sizeof(fp));
+    free(big);
+    esp_err_t r = HCCEeprom::saveBufferToSd(name, (const uint8_t *)fp, (size_t)fl);
+    char b[96];
+    snprintf(b, sizeof(b), r == ESP_OK ? "Đã lưu chuẩn -> /%s" : "Lưu chuẩn lỗi SD (/%s)", name);
+    setStatus(b, r == ESP_OK ? C_GREEN : C_RED);
+}
+
+// SO CHUẨN: so vân tay hiện tại với file chuẩn cùng firmware -> điểm khác đầu tiên.
+void onCompareBaseline(lv_event_t *)
+{
+    const int cap = 16384;
+    char *big = (char *)malloc(cap + 1);
+    if (!big) {
+        setStatus("Hết RAM", C_RED);
+        return;
+    }
+    int nn = readCurLog(big, cap);
+    if (nn <= 0) {
+        free(big);
+        setStatus("Chưa có log để so", C_WARN);
+        return;
+    }
+    char name[48];
+    baselineName(big, name, sizeof(name));
+    char path[96];
+    snprintf(path, sizeof(path), "%s/%s", BSP_SD_MOUNT_POINT, name);
+    FILE *f = fopen(path, "r");
+    if (!f) {
+        free(big);
+        char b[128];
+        snprintf(b, sizeof(b), "Chưa có chuẩn cho FW này (/%s) - bấm LƯU CHUẨN khi gặp máy OK", name);
+        setStatus(b, C_WARN);
+        return;
+    }
+    static char ref[1024];
+    size_t rl = fread(ref, 1, sizeof(ref) - 1, f);
+    fclose(f);
+    ref[rl] = '\0';
+    static char cur[1024];
+    bbFingerprint(big, cur, sizeof(cur));
+    free(big);
+
+    static char res[1200];
+    int n = 0;
+    n += snprintf(res + n, sizeof(res) - n, "===== SO VỚI CHUẨN (/%s) =====\n", name);
+    char *rs = nullptr, *cs = nullptr;
+    char *a = strtok_r(ref, "\n", &rs);
+    char *b = strtok_r(cur, "\n", &cs);
+    bool diff = false;
+    while (a && b) {
+        if (strcmp(a, b) != 0) {
+            n += snprintf(res + n, sizeof(res) - n,
+                          "KHAC DAU TIEN:\n  chuan : %s\n  hien  : %s\n", a, b);
+            diff = true;
+            break;
+        }
+        a = strtok_r(nullptr, "\n", &rs);
+        b = strtok_r(nullptr, "\n", &cs);
+    }
+    if (!diff) {
+        n += snprintf(res + n, sizeof(res) - n, "GIONG CHUAN: moi khoi khop ban OK.\n");
+    }
+    n += snprintf(res + n, sizeof(res) - n,
+                  "\n(So theo van tay: FW, SBL1END, SAHARA, DDR, AOP..Q6..APPS;\n"
+                  " gia tri = size byte da nap, -1 = khong nap.)\n");
+    openDiag(res);
 }
 
 void onSave(lv_event_t *)
