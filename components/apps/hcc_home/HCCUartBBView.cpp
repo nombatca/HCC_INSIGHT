@@ -435,8 +435,8 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
     const bool hasSbl1 = strstr(log, "SBL1, Start") != nullptr;
     const int boots = countOcc(log, "SBL1, Start");
     const bool sblEnd = strstr(log, "SBL1, End") != nullptr;
-    const bool ddrAbort = strstr(log, "DDR_ABORT") || strstr(log, "ddr_external_api") ||
-                          strstr(log, "Error code 84");
+    const bool ddrAbort = strstr(log, "DDR_ABORT") || strstr(log, "DDR ABORT") ||
+                          strstr(log, "ddr_external_api") || strstr(log, "Error code 84");
     const bool authFail = strstr(log, "authentication failed") || strstr(log, "Auth Failed") ||
                           strstr(log, "AUTH FAIL") || strstr(log, "image_verify fail");
     const bool hdr = strstr(log, "QC_IMAGE_VERSION") || strstr(log, "Format: Log Type");
@@ -453,11 +453,14 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
 
     if (isBaseband) {
         const bool olympic = strstr(log, "Olympic") != nullptr;
+        // Codename "Olympic" (Qualcomm X70) dùng cho CẢ iPhone 15 lẫn 16 Pro -> KHÔNG đoán model
+        // từ codename. Nhận dạng cụ thể xem JTAG ID / firmware ở hàng Nhận dạng.
         snprintf(r.title, sizeof(r.title), "%s",
-                 olympic ? "iPhone 15 Pro Max - Baseband Qualcomm X70 (Olympic)" : "Baseband Qualcomm (modem)");
+                 olympic ? "Baseband Qualcomm Olympic/X70 (iPhone 15/16 Pro)" : "Baseband Qualcomm (modem)");
 
         const bool saharaSent = strstr(log, "Sahara: Hello pkt sent") != nullptr;
         const bool saharaResp = strstr(log, "Hello Response Received") != nullptr;
+        const bool fatalEarly = ddrAbort || authFail || (saharaSent && !saharaResp);
         const BlockStat q6 = blockStat(log, "Q6_BOOT");
 
         // ----- Kết luận ngắn -----
@@ -508,9 +511,20 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
 
         // ----- RAM (DDR): đủ rank + tần số train + tần số cuối -----
         if (ddrAbort) {
-            copyLineWith(log, "DDR_ABORT", line, sizeof(line));
-            snprintf(det, sizeof(det), "Lỗi train DDR modem.\ngốc: %s\n-> Kiểm nguồn RAM modem / làm lại chân.", line);
-            addRow(r, "RAM (DDR)", ST_FAIL, "DDR_ABORT", det);
+            // Hỗ trợ cả 2 format: "DDR_ABORT ... CHANNEL=1" (Samsung) và
+            // "DDR ABORT: ... Channel = 0, Rank = 1" (iPhone Olympic).
+            if (!copyLineWith(log, "DDR_ABORT", line, sizeof(line)) || !line[0])
+                copyLineWith(log, "DDR ABORT", line, sizeof(line));
+            char ch[16] = "", rk[16] = "";
+            if (!(copyAfter(log, "CHANNEL=", ',', ch, sizeof(ch)) && ch[0]))
+                copyAfter(log, "Channel = ", ',', ch, sizeof(ch));
+            copyAfter(log, "Rank = ", ',', rk, sizeof(rk));
+            char pm[64];
+            snprintf(pm, sizeof(pm), "DDR ABORT%s%s%s%s", ch[0] ? " kênh " : "", ch, rk[0] ? " rank " : "", rk);
+            snprintf(det, sizeof(det),
+                     "Lỗi train RAM modem (DDR).\ngốc: %s\n-> RAM modem lỗi (kênh/rank nêu trên): làm lại "
+                     "chân/đóng lại vùng RAM modem, hoặc thay. Nguồn-PMIC phía trên đã qua.", line);
+            addRow(r, "RAM (DDR)", ST_FAIL, pm, det);
         } else if (copyAfter(log, "Rank 0 size = ", ',', a, sizeof(a)) && a[0]) {
             b2[0] = c2[0] = fld[0] = '\0';
             copyAfter(log, "Rank 1 size = ", '\0', b2, sizeof(b2));  // rank 1
@@ -545,7 +559,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
             bool qsee = blockStat(log, "QSEE_BOOT").loaded;
             bool qhee = blockStat(log, "QHEE_BOOT").loaded;
             bool sec = blockStat(log, "SEC_BOOT").loaded;
-            DiagState st = authFail ? ST_FAIL : ((qsee && qhee && sec) ? ST_PASS : (cut ? ST_GRAY : ST_WARN));
+            DiagState st = authFail ? ST_FAIL : ((qsee && qhee && sec) ? ST_PASS : ((cut || fatalEarly) ? ST_GRAY : ST_WARN));
             char pm[140];
             snprintf(pm, sizeof(pm), "QSEE %s QHEE %s SEC %s", qsee ? "o" : "x", qhee ? "o" : "x", sec ? "o" : "x");
             if (authFail && copyLineWith(log, "fail", line, sizeof(line)))
@@ -561,7 +575,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
             BlockStat rf = blockStat(log, "RFCAL");
             BlockStat pac = blockStat(log, "RFPAC");
             BlockStat rfd = blockStat(log, "RF_DATA_BOOT");
-            DiagState st = rf.loaded ? ST_PASS : (cut ? ST_GRAY : ST_WARN);
+            DiagState st = rf.loaded ? ST_PASS : ((cut || fatalEarly) ? ST_GRAY : ST_WARN);
             char s1[24], s2[24], pm[48];
             fmtSize(rf.size, s1, sizeof(s1));
             fmtSize(pac.size, s2, sizeof(s2));
@@ -581,7 +595,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         // ----- Cấu hình băng tần (BBCFG) -----
         {
             BlockStat bb = blockStat(log, "BBCFG");
-            DiagState st = bb.loaded ? ST_PASS : (cut ? ST_GRAY : ST_WARN);
+            DiagState st = bb.loaded ? ST_PASS : ((cut || fatalEarly) ? ST_GRAY : ST_WARN);
             char s1[24];
             fmtSize(bb.size, s1, sizeof(s1));
             snprintf(det, sizeof(det), "BBCFG = cấu hình băng tần modem.\nKích thước: %s\nThiếu -> lỗi băng tần/mạng.",
@@ -592,7 +606,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         // ----- EFS (bộ nhớ modem) - KHÔNG suy IMEI -----
         {
             BlockStat ef = blockStat(log, "EFS1_BOOT");
-            DiagState st = ef.loaded ? ST_PASS : (cut ? ST_GRAY : ST_WARN);
+            DiagState st = ef.loaded ? ST_PASS : ((cut || fatalEarly) ? ST_GRAY : ST_WARN);
             char s1[24];
             fmtSize(ef.size, s1, sizeof(s1));
             snprintf(det, sizeof(det),
@@ -604,7 +618,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
 
         // ----- DSP modem (Q6) -----
         {
-            DiagState st = q6.loaded ? ST_PASS : (cut ? ST_GRAY : ST_FAIL);
+            DiagState st = q6.loaded ? ST_PASS : ((cut || fatalEarly) ? ST_GRAY : ST_FAIL);
             char s1[24], pm[48];
             fmtSize(q6.size, s1, sizeof(s1));
             if (q6.loaded && q6.time_us > 0) snprintf(pm, sizeof(pm), "%s (%ldms)", s1, q6.time_us / 1000);
@@ -617,7 +631,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         // ----- Ứng dụng modem (APPS) -----
         {
             BlockStat ap = blockStat(log, "APPS_BOOT");
-            DiagState st = ap.loaded ? ST_PASS : (cut ? ST_GRAY : ST_WARN);
+            DiagState st = ap.loaded ? ST_PASS : ((cut || fatalEarly) ? ST_GRAY : ST_WARN);
             char s1[24];
             fmtSize(ap.size, s1, sizeof(s1));
             snprintf(det, sizeof(det), "APPS = phần ứng dụng của modem.\nKích thước: %s", ap.loaded ? s1 : "chưa nạp");
