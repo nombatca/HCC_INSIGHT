@@ -195,6 +195,7 @@ void workerTask(void *)
                 }
                 addr += chunk;
                 s_prog = (int)((uint64_t)addr * 100 / size);
+                vTaskDelay(1);  // nhường CPU nhân 0 (tránh watchdog reset / chớp xanh màn)
             }
             s_data_len = okr ? size : addr;
             snprintf(s_msg, sizeof(s_msg), okr ? "Đã đọc %u KB vào bộ đệm" : "Lỗi đọc SPI ở 0x%lX",
@@ -252,6 +253,7 @@ void workerTask(void *)
                     if (!HCCSpiNor::eraseSector(addr) || !HCCSpiNor::writeData(addr, buf, chunk)) { okw = false; break; }
                     addr += chunk;
                     s_prog = (int)((uint64_t)addr * 100 / (uint32_t)fsz);
+                    vTaskDelay(1);  // nhường CPU (tránh watchdog)
                 }
                 snprintf(s_msg, sizeof(s_msg), okw ? "Đã ghi %u KB từ write.bin" : "Lỗi khi ghi (SPI)",
                          (unsigned)((uint32_t)fsz / 1024));

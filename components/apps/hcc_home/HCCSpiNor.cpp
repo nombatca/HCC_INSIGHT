@@ -7,6 +7,8 @@
 #include "driver/gpio.h"
 #include "esp_rom_sys.h"
 #include "esp_timer.h"
+#include "soc/gpio_reg.h"
+#include "soc/soc.h"
 
 namespace HCCSpiNor {
 namespace {
@@ -19,10 +21,23 @@ constexpr int PIN_CS = 31;    // CS
 
 bool s_running = false;
 
-inline void sck(int v) { gpio_set_level((gpio_num_t)PIN_SCK, v); }
-inline void mosi(int v) { gpio_set_level((gpio_num_t)PIN_MOSI, v); }
-inline void cs(int v) { gpio_set_level((gpio_num_t)PIN_CS, v); }
-inline int miso(void) { return gpio_get_level((gpio_num_t)PIN_MISO); }
+// GPIO thanh ghi (nhanh hơn HAL nhiều) - các chân đều <32 nên dùng bank 0.
+inline void sck(int v)
+{
+    if (v) REG_WRITE(GPIO_OUT_W1TS_REG, 1u << PIN_SCK);
+    else REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_SCK);
+}
+inline void mosi(int v)
+{
+    if (v) REG_WRITE(GPIO_OUT_W1TS_REG, 1u << PIN_MOSI);
+    else REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_MOSI);
+}
+inline void cs(int v)
+{
+    if (v) REG_WRITE(GPIO_OUT_W1TS_REG, 1u << PIN_CS);
+    else REG_WRITE(GPIO_OUT_W1TC_REG, 1u << PIN_CS);
+}
+inline int miso(void) { return (REG_READ(GPIO_IN_REG) >> PIN_MISO) & 1; }
 inline void dly(void) { /* ~vài MHz; thêm nop nếu dây dài */ }
 
 // SPI mode 0, MSB first: đặt MOSI khi SCK thấp, nhịp SCK lên lấy mẫu MISO, rồi SCK xuống.
