@@ -1,7 +1,8 @@
 /*
- * HCCSpiNor: đọc/ghi/xoá SPI NOR flash bằng bit-bang 4 dây (SCK/MOSI/MISO/CS).
+ * HCCSpiNor: đọc/ghi/xoá SPI NOR flash bằng bit-bang 4 dây.
+ * Tên chân theo sơ đồ Apple: CLK (SCK), COPI (MOSI/DI), CIPO (MISO/DO), CS.
  *
- * Chân mặc định: SCK=GPIO28, MOSI=GPIO29, MISO=GPIO30, CS=GPIO31.
+ * Chân mặc định: CLK=GPIO28, COPI=GPIO29, CIPO=GPIO30, CS=GPIO31.
  * ⚠️ Chip 1,8V phải qua mạch chuyển mức cho ĐỦ 4 dây; chip 3,3V nối thẳng được.
  * Lệnh chuẩn: 0x9F JEDEC ID, 0x03 read, 0x06 WREN, 0x05 RDSR, 0x02 page program,
  * 0x20 sector erase 4KB, 0xC7 chip erase. Địa chỉ 3 byte (tới 16MB).

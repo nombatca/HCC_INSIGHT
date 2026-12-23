@@ -330,7 +330,7 @@ void onDetect(lv_event_t *)
     char t[160];
     if (!f.ok) {
         v.size = 0;
-        snprintf(t, sizeof(t), "Không thấy chip (JEDEC %02X %02X %02X). Kiểm dây SCK/MOSI/MISO/CS, nguồn, điện áp.",
+        snprintf(t, sizeof(t), "Không thấy chip (JEDEC %02X %02X %02X). Kiểm dây CLK/COPI/CIPO/CS, nguồn, điện áp.",
                  f.mfr, f.type, f.capacity);
         lv_label_set_text(v.info, t);
         setStatus("Không nhận chip", C_RED);
@@ -556,7 +556,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_set_pos(title, M, 8);
 
     char subp[200];
-    snprintf(subp, sizeof(subp), "SCK=GPIO%d MOSI=GPIO%d MISO=GPIO%d CS=GPIO%d + VCC/GND. Chip 1,8V cần chuyển mức.",
+    snprintf(subp, sizeof(subp), "CLK=GPIO%d COPI=GPIO%d CIPO=GPIO%d CS=GPIO%d + VCC/GND. Chip 1,8V cần chuyển mức.",
              HCCSpiNor::sckPin(), HCCSpiNor::mosiPin(), HCCSpiNor::misoPin(), HCCSpiNor::csPin());
     lv_obj_set_pos(mkLabel(root, subp, &lv_font_be_vietnam_14, C_MUTED), M, 44);
 

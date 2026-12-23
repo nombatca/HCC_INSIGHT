@@ -12,9 +12,9 @@ namespace HCCSpiNor {
 namespace {
 
 // Chân NOR FLASH riêng (không dùng header RFFE). Chỉnh ở đây nếu rig khác.
-constexpr int PIN_SCK = 28;   // SCK
-constexpr int PIN_MOSI = 29;  // MOSI (DI)
-constexpr int PIN_MISO = 30;  // MISO (DO)
+constexpr int PIN_SCK = 28;   // CLK  (SCK)
+constexpr int PIN_MOSI = 29;  // COPI (MOSI / DI)
+constexpr int PIN_MISO = 30;  // CIPO (MISO / DO)
 constexpr int PIN_CS = 31;    // CS
 
 bool s_running = false;
