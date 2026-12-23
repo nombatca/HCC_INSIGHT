@@ -418,6 +418,151 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
                             strstr(log, "Q6_BOOT") || strstr(log, "BBCFG") ||
                             strstr(log, "Boot Interface: PCIe");
 
+    // ================= Log AP iPhone (iBoot - Apple) =================
+    const bool isApple = (strstr(log, "iBoot") != nullptr) &&
+                         (strstr(log, "serial output") || strstr(log, "iBoot for"));
+    if (isApple) {
+        char bcode[16] = "", cpid[12] = "", ecid[24] = "", serial[20] = "", btag[32] = "", batt[12] = "";
+        copyAfter(log, "(d", ')', bcode, sizeof(bcode));      // vd "83ap" -> model d83ap
+        copyAfter(log, "CPID:", ' ', cpid, sizeof(cpid));     // vd "8130"
+        copyAfter(log, "ECID:", ' ', ecid, sizeof(ecid));
+        copyAfter(log, "SRNM:[", ']', serial, sizeof(serial));
+        copyAfter(log, "BUILD_TAG: ", ' ', btag, sizeof(btag));
+        copyAfter(log, "battery voltage ", ' ', batt, sizeof(batt));
+
+        // Chip theo CPID
+        const char *chip = "?";
+        if (strcmp(cpid, "8130") == 0) chip = "A17 Pro";
+        else if (strcmp(cpid, "8120") == 0) chip = "A16 Bionic";
+        else if (strcmp(cpid, "8110") == 0) chip = "A15 Bionic";
+        else if (strcmp(cpid, "8101") == 0) chip = "A14 Bionic";
+        else if (strcmp(cpid, "8140") == 0) chip = "A18";
+        else if (strcmp(cpid, "8150") == 0) chip = "A18 Pro";
+
+        // Model theo mã bo (best-effort; luôn kèm mã gốc để kỹ thuật tự kiểm)
+        const char *model = "";
+        if (strcmp(bcode, "83ap") == 0) model = "iPhone 15 Pro";
+        else if (strcmp(bcode, "84ap") == 0) model = "iPhone 15 Pro Max";
+        else if (strcmp(bcode, "37ap") == 0) model = "iPhone 15";
+        else if (strcmp(bcode, "38ap") == 0) model = "iPhone 15 Plus";
+        else if (strcmp(bcode, "73ap") == 0) model = "iPhone 14 Pro";
+        else if (strcmp(bcode, "74ap") == 0) model = "iPhone 14 Pro Max";
+        else if (strcmp(bcode, "93ap") == 0) model = "iPhone 16 Pro";
+        else if (strcmp(bcode, "94ap") == 0) model = "iPhone 16 Pro Max";
+
+        const bool started = strstr(log, "Start of iBoot serial output") || strstr(log, "iBoot for");
+        const bool ended = strstr(log, "End of iBoot serial output") != nullptr;
+        int iboots = countOcc(log, "iBoot for ");
+        if (iboots == 0) iboots = countOcc(log, "Start of iBoot serial output");
+        const bool panic = strstr(log, "panic") || strstr(log, "Panic") ||
+                           strstr(log, "AppleARMPlatform") || strstr(log, "WDT") ||
+                           strstr(log, "watchdog");
+        const bool aCut = truncated || !started;
+
+        if (model[0]) snprintf(r.title, sizeof(r.title), "%s - %s (d%s)", model, chip, bcode);
+        else snprintf(r.title, sizeof(r.title), "iPhone AP d%s - %s", bcode[0] ? bcode : "?", chip);
+
+        if (panic) {
+            r.vstate = ST_FAIL;
+            snprintf(r.verdict, sizeof(r.verdict), "Kernel panic / watchdog - lỗi sau iBoot");
+        } else if (iboots > 1) {
+            r.vstate = ST_FAIL;
+            snprintf(r.verdict, sizeof(r.verdict), "Bootloop - iBoot lặp %d lần", iboots);
+        } else if (ended) {
+            r.vstate = ST_PASS;
+            snprintf(r.verdict, sizeof(r.verdict), "AP qua iBoot, đã bàn giao kernel (AP khoẻ)");
+        } else if (started && !aCut) {
+            r.vstate = ST_FAIL;
+            snprintf(r.verdict, sizeof(r.verdict), "Dừng trong iBoot - chưa bàn giao kernel");
+        } else {
+            r.vstate = ST_WARN;
+            snprintf(r.verdict, sizeof(r.verdict), "Chưa đủ dữ liệu (log ngắn/cắt)");
+        }
+
+        // ----- Nhận dạng máy -----
+        snprintf(det, sizeof(det),
+                 "Model: %s\nMã bo: d%s   Chip: %s (CPID %s)\nECID: %s\nSerial: %s\niBoot build: %s",
+                 model[0] ? model : "(theo mã bo)", bcode[0] ? bcode : "?", chip, cpid[0] ? cpid : "?",
+                 ecid[0] ? ecid : "?", serial[0] ? serial : "?", btag[0] ? btag : "?");
+        addRow(r, "Nhận dạng máy", ST_GRAY, model[0] ? model : (bcode[0] ? bcode : "?"), det);
+
+        // ----- Nguồn / Pin -----
+        if (batt[0]) {
+            const bool noPwr = strstr(log, "no_battery_power=1") != nullptr;
+            snprintf(det, sizeof(det), "Điện áp pin iBoot báo: %s mV%s\n%s", batt,
+                     noPwr ? "" : "  (có nguồn pin)",
+                     noPwr ? "no_battery_power=1 -> iBoot KHÔNG thấy nguồn pin đủ." :
+                             "iBoot đọc được pin -> đường nguồn/pin tới AP OK.");
+            addRow(r, "Nguồn / Pin", noPwr ? ST_WARN : ST_PASS, batt, det);
+        } else {
+            addRow(r, "Nguồn / Pin", ST_GRAY, "không rõ", "Log không có dòng 'battery voltage'.");
+        }
+
+        // ----- iBoot -----
+        snprintf(det, sizeof(det), "%s\nBuild: %s\n%s", started ? "iBoot đã chạy và in banner." : "Chưa thấy banner iBoot.",
+                 btag[0] ? btag : "?",
+                 "iBoot = bộ nạp của AP (Apple). Chạy được nghĩa là nguồn CPU/PMIC + NAND đọc iBoot OK.");
+        addRow(r, "iBoot (bộ nạp AP)", started ? ST_PASS : (aCut ? ST_GRAY : ST_FAIL),
+               started ? "đã chạy" : "chưa thấy", det);
+
+        // ----- Nạp ảnh khởi động -----
+        {
+            char im[120] = "";
+            int k = 0;
+            static const char *imgs[] = {"illb", "ibot", "dtre", "logo", "recm", "dcpf", "aubt", "rkrn"};
+            static const char *imgn[] = {"LLB",  "iBoot", "DeviceTree", "logo", "recovery", "màn(dcp)", "audio", "kernelcache"};
+            for (int i = 0; i < (int)(sizeof(imgs) / sizeof(imgs[0])); ++i) {
+                char key[20];
+                snprintf(key, sizeof(key), "type %s", imgs[i]);
+                if (strstr(log, key)) {
+                    k += snprintf(im + k, sizeof(im) - k, "%s%s", k ? ", " : "", imgn[i]);
+                    if (k > (int)sizeof(im) - 16) break;
+                }
+            }
+            const bool anyImg = im[0] != '\0';
+            snprintf(det, sizeof(det), "Các ảnh iBoot đã nạp: %s\niBoot đọc được chúng từ NAND -> NAND + đọc flash OK.",
+                     anyImg ? im : "(không thấy)");
+            addRow(r, "Nạp ảnh khởi động", anyImg ? ST_PASS : (aCut ? ST_GRAY : ST_WARN),
+                   anyImg ? im : "chưa thấy", det);
+        }
+
+        // ----- Bàn giao kernel -----
+        if (ended) {
+            addRow(r, "Bàn giao kernel", ST_PASS, "End of iBoot",
+                   "iBoot in 'End of iBoot serial output' = đã nhảy sang kernel (XNU) thành công.\n"
+                   "Trên máy RETAIL, serial kernel bị khoá fuse -> sau dòng này im lặng là BÌNH THƯỜNG, "
+                   "KHÔNG phải lỗi hay mất log.");
+        } else {
+            addRow(r, "Bàn giao kernel", aCut ? ST_GRAY : ST_WARN, "chưa thấy End",
+                   "Chưa thấy 'End of iBoot'. Nếu log không bị cắt -> iBoot chưa bàn giao kernel "
+                   "(kẹt ở nạp ảnh/xác thực). Nếu bị cắt -> bắt lại từ lúc bật nguồn.");
+        }
+
+        // ----- Khởi động lặp -----
+        if (iboots > 1) {
+            char pm[32];
+            snprintf(pm, sizeof(pm), "lặp %d lần", iboots);
+            snprintf(det, sizeof(det), "Banner iBoot xuất hiện %d lần -> máy khởi động lại liên tục "
+                     "(bootloop/kernel panic reboot). Lỗi nằm sau iBoot: kernel/phụ kiện/nguồn phụ.", iboots);
+            addRow(r, "Khởi động lặp", ST_FAIL, pm, det);
+        }
+
+        // ----- Kernel panic -----
+        if (panic) {
+            copyLineWith(log, strstr(log, "panic") ? "panic" : "watchdog", line, sizeof(line));
+            snprintf(det, sizeof(det), "Thấy dấu hiệu panic/watchdog.\ngốc: %s\n-> Lỗi phần mềm/kernel hoặc "
+                     "phần cứng ngoại vi (NAND/PMIC phụ). Cần đọc panic-log qua USB để rõ.", line[0] ? line : "?");
+            addRow(r, "Kernel panic", ST_FAIL, "panic/WDT", det);
+        }
+
+        // ----- Ghi chú retail -----
+        addRow(r, "Ghi chú (retail)", ST_GRAY, "serial kernel bị khoá",
+               "Log này là iBoot (AP). Qua đường UART retail KHÔNG lấy được log kernel (fuse khoá) - "
+               "trừ khi máy panic. Muốn chẩn sâu sau iBoot: đọc panic-log/analytics qua USB "
+               "(Console máy tính), hoặc dựa triệu chứng màn hình.");
+        return;
+    }
+
     if (cut) {
         addRow(r, "Chất lượng log", ST_WARN, "BỊ CẮT - chỉ phần cuối",
                "Log vượt bộ đệm 16384B hoặc thiếu phần đầu. Khối 'chưa rõ' có thể do bị cắt, "
