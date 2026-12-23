@@ -1344,7 +1344,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     v.buf = (char *)malloc(kBufSize);
 
-    lv_obj_t *t = label(root, "UART ANALYZE", &lv_font_be_vietnam_28, C_TEXT);
+    lv_obj_t *t = label(root, "AP BB UART DEBUG", &lv_font_be_vietnam_28, C_TEXT);
     lv_obj_set_pos(t, M, 10);
 
     char sub[220];

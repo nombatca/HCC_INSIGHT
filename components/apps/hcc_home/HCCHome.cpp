@@ -1192,7 +1192,7 @@ void HCCHome::showHome()
     tile(1, &icon_rffe,     "RFFE",               onRffeClicked);
     tile(2, &icon_usb,      "USB HUB",            onUSBClicked);
     tile(3, &icon_eeprom,   "EEPROM",             onEepromClicked);
-    tile(4, &icon_baseband, "BASEBAND",           onUartBBClicked);
+    tile(4, &icon_baseband, "AP BB UART DEBUG",    onUartBBClicked);
     tile(5, &icon_panic,    "PANIC & AI ANALYZE", onPanicClicked);
     tile(6, &icon_spmi,     "SPMI",               onSpmiClicked);
     tile(7, &icon_usbdisk,  "USB DISK",           onUsbDiskClicked);
