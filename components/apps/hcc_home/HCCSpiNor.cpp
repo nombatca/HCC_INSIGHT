@@ -8,27 +8,14 @@
 #include "esp_rom_sys.h"
 #include "esp_timer.h"
 
-// Chân mặc định = header tool ngoài (trùng chân RFFE/shifter). Chỉnh ở đây nếu rig khác.
-#ifndef CONFIG_HCC_RFFE_SCLK_GPIO
-#define CONFIG_HCC_RFFE_SCLK_GPIO 2
-#endif
-#ifndef CONFIG_HCC_RFFE_SDATA_GPIO
-#define CONFIG_HCC_RFFE_SDATA_GPIO 3
-#endif
-#ifndef CONFIG_HCC_RFFE_DIR_SCLK_GPIO
-#define CONFIG_HCC_RFFE_DIR_SCLK_GPIO 4
-#endif
-#ifndef CONFIG_HCC_RFFE_DIR_SDATA_GPIO
-#define CONFIG_HCC_RFFE_DIR_SDATA_GPIO 5
-#endif
-
 namespace HCCSpiNor {
 namespace {
 
-constexpr int PIN_SCK = CONFIG_HCC_RFFE_SCLK_GPIO;    // GPIO2
-constexpr int PIN_MOSI = CONFIG_HCC_RFFE_SDATA_GPIO;  // GPIO3
-constexpr int PIN_CS = CONFIG_HCC_RFFE_DIR_SCLK_GPIO;   // GPIO4
-constexpr int PIN_MISO = CONFIG_HCC_RFFE_DIR_SDATA_GPIO; // GPIO5
+// Chân NOR FLASH riêng (không dùng header RFFE). Chỉnh ở đây nếu rig khác.
+constexpr int PIN_SCK = 28;   // SCK
+constexpr int PIN_MOSI = 29;  // MOSI (DI)
+constexpr int PIN_MISO = 30;  // MISO (DO)
+constexpr int PIN_CS = 31;    // CS
 
 bool s_running = false;
 
