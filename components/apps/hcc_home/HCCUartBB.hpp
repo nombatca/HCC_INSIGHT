@@ -2,8 +2,7 @@
  * HCCUartBB: đọc log UART của baseband (modem) iPhone qua cổng J-DEBUG.
  *
  * Tái dùng điểm tap mạch chuyển mức của RFFE: UART_BB_TXD nối vào dây SDATA (GPIO của RFFE, mặc định GPIO3),
- * DIR của shifter để mức 0 = chiều nhận (1,8 V -> 3,3 V vào P4). NHẬN (RX) trên SDATA/GPIO3; có thể GỬI (TX)
- * trên SCLK/GPIO2 ở chiều phát (DIR_SCLK=1) để đẩy lệnh vào AP_UART_RXD. Mượn chân qua
+ * DIR của shifter để mức 0 = chiều nhận (1,8 V -> 3,3 V vào P4). CHỈ NHẬN (RX) trên SDATA/GPIO3. Mượn chân qua
  * HCCRffe::claimPins() để không đụng RFFE/SPMI; trả lại khi stop().
  *
  * Byte nhận được đưa vào vòng đệm (PSRAM); giao diện lấy phần log mới nhất để hiển thị và lưu ra thẻ SD.
@@ -32,9 +31,6 @@ uint32_t totalBytes(void);  // tổng số byte đã nhận từ lúc start/clea
 // Chép tối đa cap byte MỚI NHẤT (cũ -> mới) vào out. Trả số byte chép được.
 int readTail(char *out, int cap);
 
-// Gửi chuỗi ra TX (dây SCLK/GPIO2 -> shifter chiều phát -> AP_UART_RXD). Chỉ khi đang chạy.
-// Dùng để đẩy lệnh/Enter vào bootloader (vd gửi "\r"). Trả số byte đã gửi.
-int sendText(const char *s);
 
 // Xoá vòng đệm log.
 void clear(void);

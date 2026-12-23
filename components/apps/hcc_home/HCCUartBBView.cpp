@@ -30,7 +30,6 @@ const uint32_t BAUDS[] = {115200, 9600,    19200,   38400,   57600,   230400, 46
                           921600, 1000000, 1152000, 1500000, 2000000, 3000000};
 constexpr int NBAUD = sizeof(BAUDS) / sizeof(BAUDS[0]);
 constexpr int kTailText = 4096;  // số ký tự cuối hiển thị (chế độ TEXT)
-constexpr int kHexBytes = 1024;  // số byte cuối hiển thị (chế độ HEX)
 constexpr int kBufSize = 6400;   // đệm dựng chuỗi hiển thị (đủ cho hex 1024 byte ~3200 ký tự)
 
 struct View {
@@ -42,7 +41,6 @@ struct View {
     lv_obj_t *logbox = nullptr;
     lv_obj_t *logtxt = nullptr;
     lv_obj_t *inv_lbl = nullptr;
-    lv_obj_t *hex_lbl = nullptr;
     lv_obj_t *diag_dialog = nullptr;  // popup kết quả PHÂN TÍCH
     lv_obj_t *diag_detail = nullptr;  // ô chi tiết (bấm hàng để xem)
     lv_timer_t *timer = nullptr;
@@ -53,7 +51,6 @@ struct View {
 
 View v;
 int s_baud_sel = 0;  // nhớ giữa các lần mở
-bool s_hex = false;   // chế độ xem HEX (byte thô) thay vì TEXT
 lv_event_cb_t s_back_cb = nullptr;
 void *s_back_user = nullptr;
 bool s_back_pending = false;
@@ -100,41 +97,27 @@ void setRunLabel(bool running)
     }
 }
 
-// Đọc phần log mới nhất, hiện lên (TEXT hoặc HEX) và cuộn xuống đáy.
+// Đọc phần log mới nhất (dạng TEXT), hiện lên và cuộn xuống đáy.
 void refreshLog(void)
 {
     if (v.logtxt == nullptr || v.buf == nullptr) {
         return;
     }
     int w = 0;
-    if (s_hex) {
-        // Chế độ HEX: 16 byte/dòng, byte thô -> dễ thấy khung/mẫu lặp (phân biệt tín hiệu thật với nhiễu).
-        static uint8_t raw[kHexBytes];
-        const int n = HCCUartBB::readTail((char *)raw, kHexBytes);
-        for (int i = 0; i < n && w < kBufSize - 8; ++i) {
-            w += snprintf(v.buf + w, kBufSize - w, "%02X ", raw[i]);
-            if ((i & 15) == 15) {
-                v.buf[w++] = '\n';
-            } else if ((i & 7) == 7) {
-                v.buf[w++] = ' ';  // cách giữa cho dễ nhìn
-            }
-        }
-    } else {
-        // Chế độ TEXT: lọc ký tự in được.
-        const int n = HCCUartBB::readTail(v.buf, kTailText);
-        for (int i = 0; i < n; ++i) {
-            const unsigned char ch = (unsigned char)v.buf[i];
-            if (ch == '\n') {
-                v.buf[w++] = '\n';
-            } else if (ch == '\t') {
-                v.buf[w++] = ' ';
-            } else if (ch == '\r') {
-                // bỏ
-            } else if (ch >= 0x20 && ch <= 0x7E) {
-                v.buf[w++] = (char)ch;
-            } else {
-                v.buf[w++] = '.';  // byte nhị phân -> chấm
-            }
+    // Lọc ký tự in được.
+    const int n = HCCUartBB::readTail(v.buf, kTailText);
+    for (int i = 0; i < n; ++i) {
+        const unsigned char ch = (unsigned char)v.buf[i];
+        if (ch == '\n') {
+            v.buf[w++] = '\n';
+        } else if (ch == '\t') {
+            v.buf[w++] = ' ';
+        } else if (ch == '\r') {
+            // bỏ
+        } else if (ch >= 0x20 && ch <= 0x7E) {
+            v.buf[w++] = (char)ch;
+        } else {
+            v.buf[w++] = '.';  // byte nhị phân -> chấm
         }
     }
     v.buf[w] = '\0';
@@ -202,16 +185,6 @@ void onClear(lv_event_t *)
     HCCUartBB::clear();
     refreshLog();
     setStatus("Đã xoá log", C_MUTED);
-}
-
-void onSend(lv_event_t *)
-{
-    if (!HCCUartBB::running()) {
-        setStatus("Bấm BẮT ĐẦU trước khi gửi", C_WARN);
-        return;
-    }
-    int w = HCCUartBB::sendText("\r");  // gửi Enter (CR) vào AP_UART_RXD
-    setStatus(w > 0 ? "Đã gửi Enter (CR) -> RXD" : "Gửi thất bại", w > 0 ? C_GREEN : C_RED);
 }
 
 // ---- PHÂN TÍCH LỖI: dò dấu hiệu trong log boot Qualcomm (XBL/SBL) rồi chẩn đoán tiếng Việt ----
@@ -833,7 +806,7 @@ void openDiagReport(void)
     lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *panel = lv_obj_create(ov);
-    lv_obj_set_size(panel, 968, 500);
+    lv_obj_set_size(panel, 968, 432);
     lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 6);
     lv_obj_set_style_bg_color(panel, C_PANEL, 0);
     lv_obj_set_style_border_color(panel, C_CYAN, 0);
@@ -856,8 +829,8 @@ void openDiagReport(void)
     // Danh sách hàng (cuộn)
     lv_obj_t *list = lv_obj_create(panel);
     lv_obj_remove_style_all(list);
-    lv_obj_set_size(list, 940, 240);
-    lv_obj_set_pos(list, 0, 66);
+    lv_obj_set_size(list, 940, 168);
+    lv_obj_set_pos(list, 0, 82);
     lv_obj_set_style_pad_row(list, 6, 0);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
@@ -897,8 +870,8 @@ void openDiagReport(void)
     // Ô chi tiết (bấm hàng để xem)
     lv_obj_t *dbox = lv_obj_create(panel);
     lv_obj_remove_style_all(dbox);
-    lv_obj_set_size(dbox, 940, 120);
-    lv_obj_set_pos(dbox, 0, 314);
+    lv_obj_set_size(dbox, 940, 96);
+    lv_obj_set_pos(dbox, 0, 256);
     lv_obj_set_style_bg_color(dbox, C_PANEL2, 0);
     lv_obj_set_style_bg_opa(dbox, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(dbox, 8, 0);
@@ -909,13 +882,13 @@ void openDiagReport(void)
     lv_obj_set_width(v.diag_detail, 916);
     lv_label_set_long_mode(v.diag_detail, LV_LABEL_LONG_WRAP);
 
-    // Nút (giữ nguyên)
-    lv_obj_t *luu = button(ov, "LƯU CHUẨN", 190, 48, lv_color_hex(0x1E7A5A), onSaveBaseline);
-    lv_obj_align(luu, LV_ALIGN_BOTTOM_MID, -270, -6);
-    lv_obj_t *so = button(ov, "SO CHUẨN", 180, 48, lv_color_hex(0x2A6A8A), onCompareBaseline);
-    lv_obj_align(so, LV_ALIGN_BOTTOM_MID, -60, -6);
-    lv_obj_t *close = button(ov, "ĐÓNG", 150, 48, C_BTN, onCloseDiag);
-    lv_obj_align(close, LV_ALIGN_BOTTOM_MID, 150, -6);
+    // Nút: ĐẶT TRONG PANEL (không phải ov) để không bị tụt khỏi vùng nhìn thấy.
+    lv_obj_t *luu = button(panel, "LƯU CHUẨN", 190, 46, lv_color_hex(0x1E7A5A), onSaveBaseline);
+    lv_obj_align(luu, LV_ALIGN_BOTTOM_LEFT, 120, -2);
+    lv_obj_t *so = button(panel, "SO CHUẨN", 180, 46, lv_color_hex(0x2A6A8A), onCompareBaseline);
+    lv_obj_align(so, LV_ALIGN_BOTTOM_MID, 0, -2);
+    lv_obj_t *close = button(panel, "ĐÓNG", 150, 46, C_BTN, onCloseDiag);
+    lv_obj_align(close, LV_ALIGN_BOTTOM_RIGHT, -120, -2);
 }
 
 void onAnalyze(lv_event_t *)
@@ -1107,20 +1080,6 @@ void updateInvLabel(void)
     }
 }
 
-void updateHexLabel(void)
-{
-    if (v.hex_lbl) {
-        lv_label_set_text(v.hex_lbl, s_hex ? "HEX" : "TEXT");
-    }
-}
-
-void onHex(lv_event_t *)
-{
-    s_hex = !s_hex;
-    updateHexLabel();
-    refreshLog();
-}
-
 void onInvert(lv_event_t *)
 {
     HCCUartBB::setInvert(!HCCUartBB::invert());
@@ -1245,8 +1204,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     char sub[220];
     snprintf(sub, sizeof(sub),
-             "TXD / TO_BB -> dây SDATA (GPIO%d, nhận log).  RXD / FROM_BB -> dây SCLK (GPIO2, gửi - nút GỬI CR)."
-             "  Qua shifter 1,8V + GND chung.",
+             "TXD / TO_BB -> dây SDATA (GPIO%d, nhận log).  Qua mạch chuyển mức 1,8V + GND chung. Chỉ đọc (RX).",
              HCCUartBB::rxPin());
     lv_obj_t *lp = label(root, sub, &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_pos(lp, M, 50);
@@ -1303,35 +1261,27 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_label_set_long_mode(v.logtxt, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(v.logtxt, 0, 0);
 
-    // Hàng nút dưới (8 nút - thu gọn cho vừa bề ngang).
-    const int fy = H - 64, fh = 48, gap = 8;
+    // Hàng nút dưới (6 nút).
+    const int fy = H - 64, fh = 48, gap = 10;
     int bx = M;
-    lv_obj_t *back = button(root, "BACK", 92, fh, C_BTN, onBack);
+    lv_obj_t *back = button(root, "BACK", 100, fh, C_BTN, onBack);
     lv_obj_set_pos(back, bx, fy);
-    bx += 92 + gap;
-    lv_obj_t *det = button(root, "DÒ BAUD", 118, fh, lv_color_hex(0xF0A04B), onDetect);
+    bx += 100 + gap;
+    lv_obj_t *det = button(root, "DÒ BAUD", 130, fh, lv_color_hex(0xF0A04B), onDetect);
     lv_obj_set_pos(det, bx, fy);
-    bx += 118 + gap;
-    lv_obj_t *inv = button(root, "ĐẢO: TẮT", 126, fh, lv_color_hex(0x2A6A8A), onInvert);
+    bx += 130 + gap;
+    lv_obj_t *inv = button(root, "ĐẢO: TẮT", 140, fh, lv_color_hex(0x2A6A8A), onInvert);
     lv_obj_set_pos(inv, bx, fy);
     v.inv_lbl = lv_obj_get_child(inv, 0);
     updateInvLabel();
-    bx += 126 + gap;
-    lv_obj_t *hx = button(root, "TEXT", 92, fh, lv_color_hex(0x2A6A8A), onHex);
-    lv_obj_set_pos(hx, bx, fy);
-    v.hex_lbl = lv_obj_get_child(hx, 0);
-    updateHexLabel();
-    bx += 92 + gap;
-    lv_obj_t *clr = button(root, "XOÁ", 86, fh, lv_color_hex(0x7A4FD8), onClear);
+    bx += 140 + gap;
+    lv_obj_t *clr = button(root, "XOÁ", 100, fh, lv_color_hex(0x7A4FD8), onClear);
     lv_obj_set_pos(clr, bx, fy);
-    bx += 86 + gap;
-    lv_obj_t *sav = button(root, "LƯU SD", 118, fh, lv_color_hex(0x1E7A5A), onSave);
-    lv_obj_set_pos(sav, bx, fy);
-    bx += 118 + gap;
-    lv_obj_t *snd = button(root, "GỬI CR", 100, fh, lv_color_hex(0x2A6A8A), onSend);
-    lv_obj_set_pos(snd, bx, fy);
     bx += 100 + gap;
-    lv_obj_t *anl = button(root, "PHÂN TÍCH", 132, fh, lv_color_hex(0x1FA36B), onAnalyze);
+    lv_obj_t *sav = button(root, "LƯU SD", 130, fh, lv_color_hex(0x1E7A5A), onSave);
+    lv_obj_set_pos(sav, bx, fy);
+    bx += 130 + gap;
+    lv_obj_t *anl = button(root, "PHÂN TÍCH", 150, fh, lv_color_hex(0x1FA36B), onAnalyze);
     lv_obj_set_pos(anl, bx, fy);
 
     v.seen = HCCUartBB::serial() - 1;  // ép vẽ lần đầu
