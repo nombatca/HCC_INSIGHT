@@ -151,6 +151,7 @@ private:
     // EEPROM module: đọc EEPROM I2C và lưu bản dump ra thẻ SD.
     static void onEepromClicked(lv_event_t *event);
     static void onUartBBClicked(lv_event_t *event);  // tile BASEBAND -> màn UART baseband
+    static void onNorFlashClicked(lv_event_t *event);  // tile NOR FLASH -> màn SPI NOR
     static void onEepromDumpClicked(lv_event_t *event);
     static void onEepromProgramClicked(lv_event_t *event);
     static void onEepromFileChanged(lv_event_t *event);

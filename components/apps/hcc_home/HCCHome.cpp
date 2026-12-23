@@ -31,6 +31,7 @@ void hccMemoryReport(const char *where);
 #include "HCCSpmiView.hpp"
 #include "HCCEepromView.hpp"
 #include "HCCUartBBView.hpp"
+#include "HCCSpiNorView.hpp"
 #include "HCCI2CBB.hpp"
 LV_IMG_DECLARE(img_app_hcc_insight);
 LV_IMG_DECLARE(img_hcc_insight_bg);
@@ -1195,7 +1196,7 @@ void HCCHome::showHome()
     tile(5, &icon_panic,    "PANIC & AI ANALYZE", onPanicClicked);
     tile(6, &icon_spmi,     "SPMI",               onSpmiClicked);
     tile(7, &icon_usbdisk,  "USB DISK",           onUsbDiskClicked);
-    tile(8, &icon_logic,    "LOGIC ANALYZER",     onLogicClicked);
+    tile(8, &icon_logic,    "NOR FLASH",          onNorFlashClicked);
 
     /* ===== Thanh trạng thái dưới (chỉ Ready, không ESP/PSRAM/Flash) ===== */
     lv_obj_t *bar = lv_obj_create(_screen);
@@ -2433,6 +2434,23 @@ void HCCHome::onUartBBClicked(lv_event_t *event)
     app->detachScreenObjects();
     lv_obj_clean(app->_screen);
     HCCUartBBView::show(app->_screen, onBackClicked, app);
+}
+
+void HCCHome::onNorFlashClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    // NOR FLASH (SPI bit-bang) dùng GPIO2/3/4/5 - giải phóng bus i2c cứng nếu đang giữ (tránh xung đột chân).
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCSpiNorView::show(app->_screen, onBackClicked, app);
 }
 
 // EEPROM: trả bus theo hướng SCL/SDA yêu cầu (tự đảo khi dò không thấy chip).
