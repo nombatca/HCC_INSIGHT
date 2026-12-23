@@ -1,5 +1,7 @@
 #include "HCCSpiNorView.hpp"
 
+#include <dirent.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,14 +54,21 @@ struct View {
     lv_timer_t *timer = nullptr;
     uint32_t size = 0;    // dung lượng chip
     uint32_t page = 0;    // trang hex đang xem
-    Op confirm_op = OP_NONE;
-    uint32_t confirm_tick = 0;
     // hộp đặt tên khi LƯU
     lv_obj_t *save_dlg = nullptr;
     lv_obj_t *save_input = nullptr;
     lv_obj_t *save_kb = nullptr;
+    // hộp chọn file khi GHI
+    lv_obj_t *wr_dlg = nullptr;
+    lv_obj_t *wr_sel_lbl = nullptr;
+    lv_obj_t *wr_ok = nullptr;
 };
 View v;
+
+constexpr int kMaxFiles = 40;
+char s_files[kMaxFiles][48] = {};  // danh sách .bin trong /spinor
+int s_nfile = 0;
+char s_write_name[48] = "";  // file được chọn để GHI
 
 uint8_t *s_data = nullptr;   // bộ đệm dump (PSRAM), giữ giữa các lần
 uint32_t s_data_len = 0;     // số byte đã đọc vào s_data
@@ -230,36 +239,48 @@ void workerTask(void *)
     } else if (op == OP_WRITE) {
         bool owned = false;
         bool sd = sdMount(&owned);
-        char path[96];
-        snprintf(path, sizeof(path), "%s/spinor/write.bin", BSP_SD_MOUNT_POINT);
-        FILE *f = sd ? fopen(path, "rb") : nullptr;
+        char path[128];
+        snprintf(path, sizeof(path), "%s/spinor/%s", BSP_SD_MOUNT_POINT, s_write_name);
+        FILE *f = (sd && s_write_name[0]) ? fopen(path, "rb") : nullptr;
         if (!f) {
-            snprintf(s_msg, sizeof(s_msg), "Chưa có /spinor/write.bin trên thẻ");
+            snprintf(s_msg, sizeof(s_msg), sd ? "Không mở được /spinor/%s" : "Không mount được thẻ SD",
+                     s_write_name);
             s_msg_ok = false;
         } else {
             fseek(f, 0, SEEK_END);
             long fsz = ftell(f);
             fseek(f, 0, SEEK_SET);
             uint8_t *buf = (uint8_t *)malloc(4096);
-            if (fsz <= 0 || (uint32_t)fsz > v.size || buf == nullptr) {
-                snprintf(s_msg, sizeof(s_msg), "File %ld byte không hợp lệ", fsz);
+            uint8_t *vbuf = (uint8_t *)malloc(4096);  // đệm đọc lại để kiểm tra
+            if (fsz <= 0 || (uint32_t)fsz > v.size || buf == nullptr || vbuf == nullptr) {
+                snprintf(s_msg, sizeof(s_msg), "File %ld byte không hợp lệ (chip %u KB)", fsz,
+                         (unsigned)(v.size / 1024));
                 s_msg_ok = false;
             } else {
                 uint32_t addr = 0;
                 bool okw = true;
+                const char *errwhat = "";
                 while (addr < (uint32_t)fsz) {
                     uint32_t chunk = ((uint32_t)fsz - addr < 4096) ? ((uint32_t)fsz - addr) : 4096;
-                    if (fread(buf, 1, chunk, f) != chunk) { okw = false; break; }
-                    if (!HCCSpiNor::eraseSector(addr) || !HCCSpiNor::writeData(addr, buf, chunk)) { okw = false; break; }
+                    if (fread(buf, 1, chunk, f) != chunk) { okw = false; errwhat = "đọc file"; break; }
+                    if (!HCCSpiNor::eraseSector(addr)) { okw = false; errwhat = "xoá sector"; break; }
+                    if (!HCCSpiNor::writeData(addr, buf, chunk)) { okw = false; errwhat = "ghi"; break; }
+                    // verify: đọc lại đúng khối vừa ghi rồi so từng byte
+                    if (!HCCSpiNor::readData(addr, vbuf, chunk)) { okw = false; errwhat = "đọc lại"; break; }
+                    if (memcmp(buf, vbuf, chunk) != 0) { okw = false; errwhat = "lệch dữ liệu"; break; }
                     addr += chunk;
                     s_prog = (int)((uint64_t)addr * 100 / (uint32_t)fsz);
                     vTaskDelay(1);  // nhường CPU (tránh watchdog)
                 }
-                snprintf(s_msg, sizeof(s_msg), okw ? "Đã ghi %u KB từ write.bin" : "Lỗi khi ghi (SPI)",
-                         (unsigned)((uint32_t)fsz / 1024));
+                if (okw)
+                    snprintf(s_msg, sizeof(s_msg), "Đã ghi + kiểm tra %u KB từ %s (khớp)",
+                             (unsigned)((uint32_t)fsz / 1024), s_write_name);
+                else
+                    snprintf(s_msg, sizeof(s_msg), "Lỗi %s tại 0x%lX", errwhat, (unsigned long)addr);
                 s_msg_ok = okw;
             }
             if (buf) free(buf);
+            if (vbuf) free(vbuf);
             fclose(f);
         }
         if (owned) bsp_sdcard_unmount();
@@ -307,19 +328,31 @@ bool startJob(Op op)
 bool startJob(Op) { return false; }
 #endif
 
-bool confirm(Op op, const char *name)
+#ifdef ESP_PLATFORM
+// Quét /spinor trên thẻ, lấy danh sách file .bin vào s_files/s_nfile.
+void listSpinorFiles(void)
 {
-    if (v.confirm_op == op && lv_tick_elaps(v.confirm_tick) <= 5000) {
-        v.confirm_op = OP_NONE;
-        return true;
+    s_nfile = 0;
+    bool owned = false;
+    if (!sdMount(&owned)) return;
+    DIR *d = opendir(BSP_SD_MOUNT_POINT "/spinor");
+    if (d) {
+        struct dirent *e;
+        while ((e = readdir(d)) != nullptr && s_nfile < kMaxFiles) {
+            const char *nm = e->d_name;
+            size_t ln = strlen(nm);
+            if (ln >= 5 && ln < sizeof(s_files[0]) && strcasecmp(nm + ln - 4, ".bin") == 0) {
+                snprintf(s_files[s_nfile], sizeof(s_files[0]), "%s", nm);
+                s_nfile++;
+            }
+        }
+        closedir(d);
     }
-    v.confirm_op = op;
-    v.confirm_tick = lv_tick_get();
-    char b[96];
-    snprintf(b, sizeof(b), "Bấm %s lần nữa trong 5s để XÁC NHẬN", name);
-    setStatus(b, C_WARN);
-    return false;
+    if (owned) bsp_sdcard_unmount();
 }
+#else
+void listSpinorFiles(void) { s_nfile = 0; }
+#endif
 
 void onDetect(lv_event_t *)
 {
@@ -487,14 +520,132 @@ void onSave(lv_event_t *)
     lv_keyboard_set_textarea(v.save_kb, v.save_input);
 }
 
+// ---- Hộp chọn file khi GHI ----
+void closeWrDlg(void)
+{
+    if (v.wr_dlg) lv_obj_del(v.wr_dlg);
+    v.wr_dlg = nullptr;
+    v.wr_sel_lbl = nullptr;
+    v.wr_ok = nullptr;
+}
+
+void onWriteCancel(lv_event_t *)
+{
+    closeWrDlg();
+}
+
+void onWriteConfirm(lv_event_t *)
+{
+    if (s_write_name[0] == '\0') return;
+    closeWrDlg();
+    if (startJob(OP_WRITE)) {
+        char m[96];
+        snprintf(m, sizeof(m), "Đang xoá + ghi + kiểm tra từ /spinor/%s...", s_write_name);
+        setStatus(m, C_CYAN);
+    }
+}
+
+void onPickFile(lv_event_t *e)
+{
+    int idx = (int)(intptr_t)lv_event_get_user_data(e);
+    if (idx < 0 || idx >= s_nfile) return;
+    snprintf(s_write_name, sizeof(s_write_name), "%s", s_files[idx]);
+    if (v.wr_sel_lbl) {
+        char m[96];
+        snprintf(m, sizeof(m), "Đã chọn: %s", s_write_name);
+        lv_label_set_text(v.wr_sel_lbl, m);
+    }
+    if (v.wr_ok) lv_obj_clear_state(v.wr_ok, LV_STATE_DISABLED);
+}
+
 void onWrite(lv_event_t *)
 {
-    if (confirm(OP_WRITE, "GHI") && startJob(OP_WRITE)) setStatus("Đang xoá + ghi từ /spinor/write.bin...", C_CYAN);
+    if (s_busy) {
+        setStatus("Đang bận, chờ xong", C_WARN);
+        return;
+    }
+    if (v.size == 0) {
+        setStatus("Bấm DÒ CHIP trước (chưa biết dung lượng)", C_WARN);
+        return;
+    }
+    s_write_name[0] = '\0';
+    listSpinorFiles();
+    closeWrDlg();
+
+    lv_obj_t *ov = lv_obj_create(v.root);
+    v.wr_dlg = ov;
+    lv_obj_remove_style_all(ov);
+    lv_obj_set_size(ov, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(ov, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(ov, LV_OPA_70, 0);
+    lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *panel = lv_obj_create(ov);
+    lv_obj_set_size(panel, 900, 460);
+    lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 20);
+    lv_obj_set_style_bg_color(panel, C_PANEL, 0);
+    lv_obj_set_style_border_color(panel, lv_color_hex(0xD99A14), 0);
+    lv_obj_set_style_border_width(panel, 1, 0);
+    lv_obj_set_style_radius(panel, 12, 0);
+    lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *t = mkLabel(panel, "Chọn file .bin trong /spinor để GHI vào chip", &lv_font_be_vietnam_18,
+                          lv_color_hex(0xF0A04B));
+    lv_obj_align(t, LV_ALIGN_TOP_LEFT, 6, 4);
+
+    // Danh sách file (cuộn)
+    lv_obj_t *list = lv_obj_create(panel);
+    lv_obj_set_size(list, 860, 280);
+    lv_obj_align(list, LV_ALIGN_TOP_LEFT, 6, 36);
+    lv_obj_set_style_bg_color(list, C_PANEL2, 0);
+    lv_obj_set_style_border_width(list, 0, 0);
+    lv_obj_set_style_radius(list, 8, 0);
+    lv_obj_set_style_pad_all(list, 8, 0);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+
+    if (s_nfile == 0) {
+        lv_obj_t *em = mkLabel(list, "(Không thấy file .bin nào trong /spinor. Hãy LƯU SD một bản dump trước.)",
+                               &lv_font_be_vietnam_16, C_MUTED);
+        lv_label_set_long_mode(em, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(em, 830);
+    } else {
+        for (int i = 0; i < s_nfile; ++i) {
+            lv_obj_t *fb = lv_btn_create(list);
+            lv_obj_set_width(fb, 836);
+            lv_obj_set_height(fb, 44);
+            lv_obj_set_style_bg_color(fb, C_BTN, 0);
+            lv_obj_add_event_cb(fb, onPickFile, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+            lv_obj_t *fl = mkLabel(fb, s_files[i], &lv_font_be_vietnam_16, C_TEXT);
+            lv_obj_align(fl, LV_ALIGN_LEFT_MID, 4, 0);
+        }
+    }
+
+    v.wr_sel_lbl = mkLabel(panel, "Chưa chọn file", &lv_font_be_vietnam_16, C_MUTED);
+    lv_obj_align(v.wr_sel_lbl, LV_ALIGN_TOP_LEFT, 6, 326);
+    lv_obj_set_width(v.wr_sel_lbl, 860);
+    lv_label_set_long_mode(v.wr_sel_lbl, LV_LABEL_LONG_DOT);
+
+    v.wr_ok = lv_btn_create(panel);
+    lv_obj_set_size(v.wr_ok, 220, 54);
+    lv_obj_align(v.wr_ok, LV_ALIGN_TOP_LEFT, 6, 356);
+    lv_obj_set_style_bg_color(v.wr_ok, lv_color_hex(0xC0392B), 0);
+    lv_obj_set_style_bg_color(v.wr_ok, lv_color_hex(0x5A3A36), LV_STATE_DISABLED);
+    lv_obj_add_state(v.wr_ok, LV_STATE_DISABLED);  // bật khi đã chọn file
+    lv_obj_add_event_cb(v.wr_ok, onWriteConfirm, LV_EVENT_CLICKED, nullptr);
+    lv_obj_center(mkLabel(v.wr_ok, "GHI ĐÈ CHIP", &lv_font_be_vietnam_18, C_TEXT));
+
+    lv_obj_t *cc = lv_btn_create(panel);
+    lv_obj_set_size(cc, 150, 54);
+    lv_obj_align(cc, LV_ALIGN_TOP_LEFT, 240, 356);
+    lv_obj_set_style_bg_color(cc, C_BTN, 0);
+    lv_obj_add_event_cb(cc, onWriteCancel, LV_EVENT_CLICKED, nullptr);
+    lv_obj_center(mkLabel(cc, "HUỶ", &lv_font_be_vietnam_18, C_TEXT));
 }
 
 void onErase(lv_event_t *)
 {
-    if (confirm(OP_ERASE, "XOÁ CHIP") && startJob(OP_ERASE)) setStatus("Đang xoá toàn chip (có thể lâu)...", C_CYAN);
+    if (startJob(OP_ERASE)) setStatus("Đang xoá toàn chip (có thể lâu)...", C_CYAN);
 }
 
 void onTimer(lv_timer_t *)
@@ -528,6 +679,7 @@ void onRootDeleted(lv_event_t *)
 {
     if (v.timer) lv_timer_del(v.timer);
     if (v.save_dlg) lv_obj_del(v.save_dlg);
+    if (v.wr_dlg) lv_obj_del(v.wr_dlg);
     s_save_pending = false;
     v = View();  // giữ s_data để lần sau quay lại vẫn còn dump
 }
@@ -599,7 +751,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     lv_obj_set_pos(v.bar, M, hy + hh + 6);
     lv_bar_set_range(v.bar, 0, 100);
     lv_bar_set_value(v.bar, 0, LV_ANIM_OFF);
-    v.status = mkLabel(root, "Sẵn sàng. ĐỌC -> xem HEX; LƯU -> đặt tên ra thẻ. GHI đọc /spinor/write.bin.",
+    v.status = mkLabel(root, "Sẵn sàng. ĐỌC -> xem HEX; LƯU -> đặt tên ra thẻ; GHI -> chọn file .bin trong /spinor.",
                        &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_width(v.status, W - 2 * M);
     lv_label_set_long_mode(v.status, LV_LABEL_LONG_DOT);
