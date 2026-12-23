@@ -68,14 +68,15 @@ lv_obj_t *mkLabel(lv_obj_t *p, const char *t, const lv_font_t *f, lv_color_t c)
     return l;
 }
 
-lv_obj_t *mkBtn(lv_obj_t *p, const char *t, int x, int y, int w, lv_color_t bg, lv_event_cb_t cb)
+lv_obj_t *mkBtn(lv_obj_t *p, const char *t, int x, int y, int w, lv_color_t bg, lv_event_cb_t cb,
+                void *user = nullptr)
 {
     lv_obj_t *b = lv_btn_create(p);
     lv_obj_set_size(b, w, 48);
     lv_obj_set_pos(b, x, y);
     lv_obj_set_style_bg_color(b, bg, 0);
     lv_obj_set_style_bg_color(b, lv_color_hex(0x3A4653), LV_STATE_DISABLED);
-    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, nullptr);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
     lv_obj_t *l = lv_label_create(b);
     lv_label_set_text(l, t);
     lv_obj_set_style_text_font(l, &lv_font_be_vietnam_16, 0);
@@ -409,7 +410,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     // Hàng nút
     const int fy = H - 64, gap = 12;
     int bx = M;
-    v.btn[0] = mkBtn(root, "BACK", bx, fy, 110, C_BTN, onBackClicked);
+    v.btn[0] = mkBtn(root, "BACK", bx, fy, 110, C_BTN, onBackClicked, s_back_user);
     bx += 110 + gap;
     v.btn[1] = mkBtn(root, "DÒ CHIP", bx, fy, 150, lv_color_hex(0x1E88E5), onDetect);
     bx += 150 + gap;
