@@ -282,7 +282,7 @@ struct DiagReport {
     char title[72];    // tên máy + chipset
     char verdict[110]; // kết luận ngắn
     DiagState vstate;
-    DiagRow rows[20];
+    DiagRow rows[32];
     int nrow;
 };
 DiagReport s_rep;  // báo cáo đang hiển thị (row-click đọc detail từ đây)
@@ -452,13 +452,43 @@ const char *apHashName(const char *h, int len)
     return nullptr;
 }
 
-// Quét log: điểm dừng (hash tra-được cuối + số dòng), top 3 hệ thống, và dấu hiệu crash.
-// Trả về tên file crash (bắt đầu bằng '!') nếu có, ngược lại nullptr.
-const char *apHashScan(const char *log, char *stopOut, int stopCap, char *topOut, int topCap)
+// Nhóm hệ thống iBoot (để dựng tiến trình boot). Giữ thứ tự để lập chỉ số.
+enum ApGrp { AG_I2C, AG_SMC, AG_DRAM, AG_NAND, AG_DISP, AG_SEP, AG_AOP, AG_FS, AG_BOOT, AG_FW, AG_N };
+
+// Map tên hash (trong kApHash) -> nhóm, dựa từ khoá. -1 nếu không rõ.
+int apGroupOf(const char *n)
+{
+    if (!n) return -1;
+    if (strstr(n, "I2C")) return AG_I2C;
+    if (strstr(n, "PMIC") || strstr(n, "SMC") || strstr(n, "nguồn") || strstr(n, "power")) return AG_SMC;
+    if (strstr(n, "DRAM") || strstr(n, "DCS") || strstr(n, "MCU") || strstr(n, "AMCC")) return AG_DRAM;
+    if (strstr(n, "NAND") || strstr(n, "ANS") || strstr(n, "NVMe") || strstr(n, "flash") || strstr(n, "ASMI"))
+        return AG_NAND;
+    if (strstr(n, "màn") || strstr(n, "display") || strstr(n, "DCP") || strstr(n, "MIPI") || strstr(n, "ADFE") ||
+        strstr(n, "ADBE") || strstr(n, "Summit") || strstr(n, "logo"))
+        return AG_DISP;
+    if (strstr(n, "SEP")) return AG_SEP;
+    if (strstr(n, "RTKit") || strstr(n, "RTbuddy") || strstr(n, "RTBuddy") || strstr(n, "AOP") ||
+        strstr(n, "coprocessor") || strstr(n, "mailbox") || strstr(n, "IOP"))
+        return AG_AOP;
+    if (strstr(n, "APFS") || strstr(n, "NVRAM") || strstr(n, "syscfg") || strstr(n, "env") ||
+        strstr(n, "devicetree") || strstr(n, "filesystem"))
+        return AG_FS;
+    if (strstr(n, "firmware") || strstr(n, "image") || strstr(n, "manifest") || strstr(n, "macho") ||
+        strstr(n, "trust") || strstr(n, "secure"))
+        return AG_FW;
+    if (strstr(n, "boot") || strstr(n, "iBoot") || strstr(n, "early") || strstr(n, "platform")) return AG_BOOT;
+    return -1;
+}
+
+// Quét log: điểm dừng (hash tra-được cuối + số dòng), top 3 hệ thống, dấu hiệu crash,
+// và đếm theo nhóm vào gc[AG_N] (có thể nullptr). Trả tên file crash ('!...') nếu có.
+const char *apHashScan(const char *log, char *stopOut, int stopCap, char *topOut, int topCap, int *gc)
 {
     const char *names[48];
     int cnt[48], nn = 0;
     const char *crash = nullptr;
+    if (gc) for (int i = 0; i < AG_N; ++i) gc[i] = 0;
     stopOut[0] = '\0';
     const char *p = log;
     while (*p) {
@@ -472,6 +502,7 @@ const char *apHashScan(const char *log, char *stopOut, int stopCap, char *topOut
                 long ln = strtol(p + hx + 1, nullptr, 10);
                 snprintf(stopOut, stopCap, "%s (dòng %ld)", nm[0] == '!' ? nm + 1 : nm, ln);
                 if (nm[0] == '!' && !crash) crash = nm;
+                if (gc) { int g = apGroupOf(nm[0] == '!' ? nm + 1 : nm); if (g >= 0) gc[g]++; }
                 int i = 0;
                 for (; i < nn; ++i)
                     if (names[i] == nm) { cnt[i]++; break; }
@@ -564,7 +595,8 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         int iboots = countOcc(log, "iBoot for ");
         if (iboots == 0) iboots = countOcc(log, "Start of iBoot serial output");
         char apStop[64] = "", apTop[160] = "";
-        const char *apCrash = apHashScan(log, apStop, sizeof(apStop), apTop, sizeof(apTop));
+        int apGC[AG_N];
+        const char *apCrash = apHashScan(log, apStop, sizeof(apStop), apTop, sizeof(apTop), apGC);
         const bool panic = strstr(log, "panic") || strstr(log, "Panic") ||
                            strstr(log, "AppleARMPlatform") || strstr(log, "WDT") ||
                            strstr(log, "watchdog") || (apCrash != nullptr);
@@ -661,6 +693,43 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
                      ended ? "Boot tới cuối bình thường -> điểm dừng chỉ là chat coprocessor, KHÔNG phải lỗi."
                            : "Nếu máy lỗi: 'điểm dừng cuối' thường là KHỐI CHẾT (vd DDR/NAND/màn/SEP/USB).");
             addRow(r, "Giải mã hash (điểm dừng)", ST_GRAY, apStop[0] ? apStop : "(không rõ)", det);
+        }
+
+        // ----- TIẾN TRÌNH BOOT (theo giai đoạn, có thứ tự) -----
+        {
+            const bool imgIllb = strstr(log, "type illb") || strstr(log, "type dtre") ||
+                                 strstr(log, "type dcpf") || strstr(log, "type ansf");
+            const bool imgAny = imgIllb || strstr(log, "image <<PTR>>") || strstr(log, " type ");
+            const bool banner = strstr(log, "Microkernel iBoot") || strstr(log, "iBoot for ");
+            const bool battv = strstr(log, "battery voltage") != nullptr;
+            struct Stage { const char *name; bool hit; const char *desc; };
+            const Stage st[] = {
+                {"1. Early Boot", started || apGC[AG_I2C] || apGC[AG_BOOT],
+                 "Khởi tạo I²C và nguồn - bước sớm nhất của iBoot."},
+                {"2. SMC / Power", battv || apGC[AG_SMC] > 0,
+                 "Truy xuất SMC: quản lý nguồn, đọc điện áp pin."},
+                {"3. Memory / Storage", apGC[AG_DRAM] > 0 || apGC[AG_NAND] > 0 || imgAny,
+                 "Khởi tạo RAM (DCS/AMCC) + bộ nhớ (ANS2/NVMe), đọc danh sách image."},
+                {"4. Firmware Images", imgIllb,
+                 "Nạp các ảnh firmware: illb, ansf, dtre, dcpf..."},
+                {"5. Microkernel iBoot", banner,
+                 "In banner board + phiên bản (d94ap / mBoot...)."},
+                {"6. APFS / SEP / DCP", apGC[AG_SEP] > 0 || apGC[AG_DISP] > 0 || apGC[AG_FS] > 0,
+                 "Xử lý lưu trữ (APFS), Secure Enclave (SEP), màn hình (DCP)."},
+                {"7. KernelCache / RTBuddy", apGC[AG_AOP] > 0 || ended || strstr(log, "kernelcache") != nullptr,
+                 "Trace giai đoạn cuối: coprocessor RTBuddy, chuẩn bị kernelcache."},
+                {"8. iOS hoàn tất khởi động", false,
+                 "KHÔNG xác nhận được chỉ từ log iBoot (kernel retail không in UART)."},
+            };
+            int nstage = (int)(sizeof(st) / sizeof(st[0]));
+            for (int i = 0; i < nstage; ++i) {
+                DiagState s = st[i].hit ? ST_PASS : (i == nstage - 1 ? ST_GRAY : (ended ? ST_GRAY : ST_WARN));
+                // nếu đã bàn giao kernel thì các bước chưa thấy coi là 'không áp dụng' (xám), không báo vàng
+                snprintf(det, sizeof(det), "%s\nTrạng thái: %s", st[i].desc,
+                         st[i].hit ? "đã có dấu vết trong log" :
+                         (i == nstage - 1 ? "không thể xác nhận qua UART retail" : "chưa thấy dấu vết"));
+                addRow(r, st[i].name, s, st[i].hit ? "đã qua" : "chưa thấy", det);
+            }
         }
 
         // ----- Khởi động lặp -----
