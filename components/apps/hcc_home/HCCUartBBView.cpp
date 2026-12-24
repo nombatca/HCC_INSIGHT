@@ -436,8 +436,8 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(cpid, "8120") == 0) chip = "A16 Bionic";
         else if (strcmp(cpid, "8110") == 0) chip = "A15 Bionic";
         else if (strcmp(cpid, "8101") == 0) chip = "A14 Bionic";
-        else if (strcmp(cpid, "8140") == 0) chip = "A18";
-        else if (strcmp(cpid, "8150") == 0) chip = "A18 Pro";
+        else if (strcmp(cpid, "8140") == 0) chip = "A18 Pro";   // d93ap/d94ap (16 Pro/Pro Max)
+        else if (strcmp(cpid, "8150") == 0) chip = "A19 Pro";
 
         // Model theo mã bo (best-effort; luôn kèm mã gốc để kỹ thuật tự kiểm)
         const char *model = "";
