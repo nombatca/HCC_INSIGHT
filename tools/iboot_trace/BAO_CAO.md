@@ -13,8 +13,17 @@
 > `84495494ba4a5a5`=**AOP coprocessor** (`arm-io/aop-smbox`), `d8a4ba2885027aa`=**PMIC** (`hammerfest-spmi`),
 > `89994699affdef`=**secure-boot/manifest**, `62039c63193986a`=**SEP**, `7ab90c923dae682`=**boot kernel**.
 >
-> Giới hạn còn lại: tên file đầy đủ vẫn bị xoá trong binary RELEASE (chỉ còn hằng số hash), nên vài hash ít
-> chuỗi lân cận vẫn để module theo RipperDoc (HIGH) hoặc UNKNOWN — KHÔNG bịa.
+> **RE sâu 2 hash cuối (đã xong):**
+> - `cf04bf97efcfb5e` = **DISPLAY/panel** (VERIFIED) — cùng file có `arm-io/disp0`, `backlight`, `panel-vendor-id`,
+>   `display-color-space`, `tcon-power`; là hàm init+poll màn (lặp nhiều vì poll thanh ghi).
+> - `d6d8d5372d7850a` = **I2C bus (truyền sớm)** (MEDIUM) — disassembly cho thấy vòng ghi-lệnh + poll trạng thái
+>   với bit start `0x100`/stop `0x200`, timeout 1s (khuôn I2C); xuất hiện ngay đầu log (nói chuyện PMU sớm).
+>
+> **Tổng kết:** 21/22 hash có địa chỉ hàm từ binary; theo độ tin cậy: **9 VERIFIED, 6 HIGH, 6 MEDIUM**, 0 LOW.
+> Chỉ 1 hash (`956d543d057efe0`) để module UNKNOWN vì đúng là **helper kiểm size dùng chung**, không thuộc 1 khối.
+>
+> Giới hạn trung thực: tên file đầy đủ vẫn bị xoá trong binary RELEASE (chỉ còn hằng số hash), nên vài hash để
+> module theo RipperDoc (HIGH) — KHÔNG bịa. Không mã hoá/không bypass Secure Boot; chỉ phân tích tĩnh.
 
 
 ## 1. Thiết bị mục tiêu (đã xác minh)

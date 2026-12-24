@@ -432,7 +432,8 @@ const ApHash kApHash[] = {
     {"84495494ba4a5a5", "AOP coprocessor"},  {"d8a4ba2885027aa", "PMIC Apple"},
     {"3d8efc6452c6cc3", "boot/macho"},       {"490dd6a1de0c147", "boot breadcrumbs"},
     {"6e26078e119d4f2", "image4/trust"},     {"af714dbce4d39c3", "nvram/env"},
-    {"956d543d057efe0", "helper kiểm size"},
+    {"956d543d057efe0", "helper kiểm size"}, {"cf04bf97efcfb5e", "màn (display/panel)"},
+    {"d6d8d5372d7850a", "I2C bus (sớm)"},
     // ===== DẤU HIỆU LỖI (đỏ) =====
     {"2fa51a84caa15d9", "!PANIC LOG"}, {"8d1d6480abe33de", "!CRASH LOG"}, {"1fc16f09f731390", "!crashlog decoder"},
     {"4017cc8f697059e", "!HALT"}, {"6ce7fa4a7965371", "!exception handler"},

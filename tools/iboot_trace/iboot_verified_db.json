@@ -36,6 +36,23 @@
   {
     "board": "d94ap",
     "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cf04bf97efcfb5e",
+    "trace_value": null,
+    "binary_offset": "0x1dc7f4",
+    "function_address": "0x1dc7f4",
+    "n_call_sites": 4,
+    "module": "DISPLAY_DCP",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1dc7f4",
+      "str/behav: màn/panel - init+poll (ev:arm-io/disp0,backlight,panel-vendor-id,tcon-power)"
+    ],
+    "description_vi": "màn/panel - init+poll (ev:arm-io/disp0,backlight,panel-vendor-id,tcon-power)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
     "trace_id": "970995cadb21431",
     "trace_value": null,
     "binary_offset": "0xd534",
@@ -136,22 +153,6 @@
   {
     "board": "d94ap",
     "iboot_build": "mBoot-20457.62.1",
-    "trace_id": "af714dbce4d39c3",
-    "trace_value": null,
-    "binary_offset": "0x206d4",
-    "function_address": "0x206d4",
-    "n_call_sites": 3,
-    "module": "CPU_EARLY_BOOT",
-    "ripperdoc_file": null,
-    "evidence": [
-      "MOVZ/MOVK const trong iBoot giải mã @0x206d4"
-    ],
-    "description_vi": "nvram/env? (ev:SystemAudioVolumeSaved)",
-    "confidence": "MEDIUM"
-  },
-  {
-    "board": "d94ap",
-    "iboot_build": "mBoot-20457.62.1",
     "trace_id": "a3ca66f2d546829",
     "trace_value": null,
     "binary_offset": "0x150928",
@@ -197,6 +198,87 @@
     ],
     "description_vi": "MCU/DRAM (ev:mcu)",
     "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "4fbf8fe65e3b7c6",
+    "trace_value": null,
+    "binary_offset": "0x1b314",
+    "function_address": "0x1b314",
+    "n_call_sites": 8,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": "drivers/dialog/smc/power.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1b314"
+    ],
+    "description_vi": "dialog/smc/power.c - PMIC Dialog (addr verified; module theo RipperDoc)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "e51893b627f0e6e",
+    "trace_value": null,
+    "binary_offset": "0xc816c",
+    "function_address": "0xc816c",
+    "n_call_sites": 4,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": "lib/power/power.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0xc816c"
+    ],
+    "description_vi": "lib/power/power.c (addr verified; rd)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b5255f381ca81f9",
+    "trace_value": null,
+    "binary_offset": "0x1524f0",
+    "function_address": "0x1524f0",
+    "n_call_sites": 4,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": "drivers/apple/smc/power.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1524f0"
+    ],
+    "description_vi": "smc/power.c - SMC nguồn (addr verified; rd)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "af714dbce4d39c3",
+    "trace_value": null,
+    "binary_offset": "0x206d4",
+    "function_address": "0x206d4",
+    "n_call_sites": 3,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x206d4"
+    ],
+    "description_vi": "nvram/env? (ev:SystemAudioVolumeSaved)",
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d6d8d5372d7850a",
+    "trace_value": null,
+    "binary_offset": "0x14d318",
+    "function_address": "0x14d318",
+    "n_call_sites": 2,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x14d318",
+      "str/behav: I2C bus - vòng ghi lệnh+poll start/stop(0x100/0x200), timeout 1s; gọi rất sớm"
+    ],
+    "description_vi": "I2C bus - vòng ghi lệnh+poll start/stop(0x100/0x200), timeout 1s; gọi rất sớm",
+    "confidence": "MEDIUM"
   },
   {
     "board": "d94ap",
@@ -251,70 +333,6 @@
   {
     "board": "d94ap",
     "iboot_build": "mBoot-20457.62.1",
-    "trace_id": "4fbf8fe65e3b7c6",
-    "trace_value": null,
-    "binary_offset": "0x1b314",
-    "function_address": "0x1b314",
-    "n_call_sites": 8,
-    "module": "PMIC_POWER",
-    "ripperdoc_file": "drivers/dialog/smc/power.c",
-    "evidence": [
-      "MOVZ/MOVK const trong iBoot giải mã @0x1b314"
-    ],
-    "description_vi": "dialog/smc/power.c - PMIC Dialog (addr verified; module theo RipperDoc)",
-    "confidence": "HIGH"
-  },
-  {
-    "board": "d94ap",
-    "iboot_build": "mBoot-20457.62.1",
-    "trace_id": "e51893b627f0e6e",
-    "trace_value": null,
-    "binary_offset": "0xc816c",
-    "function_address": "0xc816c",
-    "n_call_sites": 4,
-    "module": "PMIC_POWER",
-    "ripperdoc_file": "lib/power/power.c",
-    "evidence": [
-      "MOVZ/MOVK const trong iBoot giải mã @0xc816c"
-    ],
-    "description_vi": "lib/power/power.c (addr verified; rd)",
-    "confidence": "HIGH"
-  },
-  {
-    "board": "d94ap",
-    "iboot_build": "mBoot-20457.62.1",
-    "trace_id": "b5255f381ca81f9",
-    "trace_value": null,
-    "binary_offset": "0x1524f0",
-    "function_address": "0x1524f0",
-    "n_call_sites": 4,
-    "module": "PMIC_POWER",
-    "ripperdoc_file": "drivers/apple/smc/power.c",
-    "evidence": [
-      "MOVZ/MOVK const trong iBoot giải mã @0x1524f0"
-    ],
-    "description_vi": "smc/power.c - SMC nguồn (addr verified; rd)",
-    "confidence": "HIGH"
-  },
-  {
-    "board": "d94ap",
-    "iboot_build": "mBoot-20457.62.1",
-    "trace_id": "d6d8d5372d7850a",
-    "trace_value": null,
-    "binary_offset": "0x14d318",
-    "function_address": "0x14d318",
-    "n_call_sites": 2,
-    "module": "UNKNOWN",
-    "ripperdoc_file": null,
-    "evidence": [
-      "MOVZ/MOVK const trong iBoot giải mã @0x14d318"
-    ],
-    "description_vi": "chưa rõ (ev:use-table-div); xuất hiện rất sớm trong log",
-    "confidence": "LOW"
-  },
-  {
-    "board": "d94ap",
-    "iboot_build": "mBoot-20457.62.1",
     "trace_id": "956d543d057efe0",
     "trace_value": null,
     "binary_offset": "0x16e054",
@@ -327,21 +345,5 @@
     ],
     "description_vi": "helper kiểm size (ev:'size check failed') - dùng chung nhiều nơi",
     "confidence": "MEDIUM"
-  },
-  {
-    "board": "d94ap",
-    "iboot_build": "mBoot-20457.62.1",
-    "trace_id": "cf04bf97efcfb5e",
-    "trace_value": null,
-    "binary_offset": "0x1dc7f4",
-    "function_address": "0x1dc7f4",
-    "n_call_sites": 4,
-    "module": "UNKNOWN",
-    "ripperdoc_file": null,
-    "evidence": [
-      "MOVZ/MOVK const trong iBoot giải mã @0x1dc7f4"
-    ],
-    "description_vi": "chưa rõ; hash LẶP NHIỀU NHẤT, gần vùng boot-breadcrumb @0x1dc7f4",
-    "confidence": "LOW"
   }
 ]
