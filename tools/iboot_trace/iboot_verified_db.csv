@@ -1,0 +1,22 @@
+trace_id,function_address,n_call_sites,module,confidence,ripperdoc_file,description_vi,evidence
+3974bfd3d441da3,0x414c,5,CPU_EARLY_BOOT,VERIFIED,apps/iBoot/main.c,apps/iBoot/main.c - iBoot main (rd+addr; ev:debug-uarts),"MOVZ/MOVK const trong iBoot giải mã @0x414c; str: debug-uarts, Local, Remote, dev, USB_"
+84495494ba4a5a5,0x3fa18,5,CPU_EARLY_BOOT,VERIFIED,,AOP mailbox/coprocessor (ev:arm-io/aop-smbox),"MOVZ/MOVK const trong iBoot giải mã @0x3fa18; str: arm-io/aop-smbox, arm-io/aop2-smbox, arm-io/isp, isp-mobile-defect, fuse_aciphy_0"
+970995cadb21431,0xd534,7,DRAM,VERIFIED,,"DCS/DRAM (ev:dcs_get_memory_info,dcs_set_ch_*)",MOVZ/MOVK const trong iBoot giải mã @0xd534
+89994699affdef,0x176710,2,FIRMWARE_LOADING,VERIFIED,lib/manifest_handoff/manifest_handoff.c,"manifest_handoff (ev:secure-boot-hashes,boot-object-manifests)","MOVZ/MOVK const trong iBoot giải mã @0x176710; str: boot-object-manifests, secure-boot-hashes, state"
+62039c63193986a,0x1ac874,2,FIRMWARE_LOADING,VERIFIED,lib/sepfw/sepfirmware.c,SEP firmware (ev:sep/iop-sep-nub; rd:sepfirmware.c),MOVZ/MOVK const trong iBoot giải mã @0x1ac874
+7ab90c923dae682,0x1120,8,KERNEL_BOOT,VERIFIED,apps/iBoot/boot.c,"apps/iBoot/boot.c - boot kernel (ev:/boot,boot-path)",MOVZ/MOVK const trong iBoot giải mã @0x1120; str: /boot
+11a12b6063c71bb,0xb3cc,4,NAND_ANS,VERIFIED,drivers/apple/ans2/ans2.c,"ans2.c - NAND controller ANS2 (ev:afc_aiu_ans,fsna)",MOVZ/MOVK const trong iBoot giải mã @0xb3cc; str: fsna
+d8a4ba2885027aa,0x832a8,6,PMIC_POWER,VERIFIED,,"PMIC Apple (ev:hammerfest-spmi,llc-green,dcvrr)","MOVZ/MOVK const trong iBoot giải mã @0x832a8; str: arm-io, optical-dev-card-id, aop-spmi0/hammerfest-spmi/hammerfest, function-enable-pre-p2, function-enable"
+af714dbce4d39c3,0x206d4,3,CPU_EARLY_BOOT,MEDIUM,,nvram/env? (ev:SystemAudioVolumeSaved),MOVZ/MOVK const trong iBoot giải mã @0x206d4
+a3ca66f2d546829,0x150928,4,CPU_EARLY_BOOT,HIGH,drivers/apple/smc/smc.c,smc/smc.c - SMC (addr verified; rd),MOVZ/MOVK const trong iBoot giải mã @0x150928
+8d3ff3cd3759614,0x1e33a4,5,CPU_EARLY_BOOT,HIGH,lib/rtbuddy/rtbuddy.c,rtbuddy.c - coprocessor RTKit (addr verified; rd),MOVZ/MOVK const trong iBoot giải mã @0x1e33a4
+382b60ab9c8d005,0x676e0,1,DRAM,HIGH,,MCU/DRAM (ev:mcu),MOVZ/MOVK const trong iBoot giải mã @0x676e0; str: mcu
+6e26078e119d4f2,0x1b2748,3,FIRMWARE_LOADING,MEDIUM,,"image4/trust (ev:aptk,seal,trst)",MOVZ/MOVK const trong iBoot giải mã @0x1b2748; str: aptk
+3d8efc6452c6cc3,0x194a4c,6,KERNEL_BOOT,MEDIUM,,"boot/macho (ev:__TEXT,one-time-boot-command)",MOVZ/MOVK const trong iBoot giải mã @0x194a4c
+490dd6a1de0c147,0x1dbe88,3,KERNEL_BOOT,MEDIUM,,"boot breadcrumbs (ev:disable-boot-breadcrumbs,BOOT/DONE)","MOVZ/MOVK const trong iBoot giải mã @0x1dbe88; str: -address, %s%s%s"
+4fbf8fe65e3b7c6,0x1b314,8,PMIC_POWER,HIGH,drivers/dialog/smc/power.c,dialog/smc/power.c - PMIC Dialog (addr verified; module theo RipperDoc),MOVZ/MOVK const trong iBoot giải mã @0x1b314
+e51893b627f0e6e,0xc816c,4,PMIC_POWER,HIGH,lib/power/power.c,lib/power/power.c (addr verified; rd),MOVZ/MOVK const trong iBoot giải mã @0xc816c
+b5255f381ca81f9,0x1524f0,4,PMIC_POWER,HIGH,drivers/apple/smc/power.c,smc/power.c - SMC nguồn (addr verified; rd),MOVZ/MOVK const trong iBoot giải mã @0x1524f0
+d6d8d5372d7850a,0x14d318,2,UNKNOWN,LOW,,chưa rõ (ev:use-table-div); xuất hiện rất sớm trong log,MOVZ/MOVK const trong iBoot giải mã @0x14d318
+956d543d057efe0,0x16e054,2,UNKNOWN,MEDIUM,,helper kiểm size (ev:'size check failed') - dùng chung nhiều nơi,MOVZ/MOVK const trong iBoot giải mã @0x16e054
+cf04bf97efcfb5e,0x1dc7f4,4,UNKNOWN,LOW,,"chưa rõ; hash LẶP NHIỀU NHẤT, gần vùng boot-breadcrumb @0x1dc7f4",MOVZ/MOVK const trong iBoot giải mã @0x1dc7f4

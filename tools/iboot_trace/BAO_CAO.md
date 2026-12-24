@@ -1,5 +1,22 @@
 # Công cụ phân tích iBoot UART (Apple) — Báo cáo
 
+> ## ⚠️ CẬP NHẬT QUAN TRỌNG (đính chính Mục 2)
+> Nhận định ban đầu "iBoot A18 Pro bị mã hoá, không RE được" là **SAI**. Thực tế đã kiểm chứng:
+> - Tải **đúng** `iBoot.d94.RELEASE.im4p` (build `mBoot-20457.62.1`) từ IPSW iPhone17,2 27.3.1 bằng HTTP Range.
+> - im4p **KHÔNG có KBAG** (không keybag) → **KHÔNG mã hoá**; payload 4CC `bvx2` = **LZFSE (chỉ nén)**.
+> - Giải nén ra iBoot ARM64 **3,885,320 byte** có chuỗi rõ nghĩa (`mBoot-20457.62.1`, `battery voltage %d mV`, `DCS Init`...).
+> - Tìm được **cơ chế trace**: `printf("%llx:%d\n", file_hash, line)` — hash dựng bằng **MOVZ/MOVK** trong code.
+> - Quét Capstone: **định vị 21/22 hash** của log bạn tại **địa chỉ hàm cụ thể** trong iBoot ⇒ mapping **VERIFIED từ binary thật** (xem `iboot_verified_db.json/csv`).
+>
+> Kết quả nổi bật (trước đây UNKNOWN, nay VERIFIED từ binary):
+> `970995cadb21431`=**DRAM/DCS** (`dcs_get_memory_info`), `11a12b6063c71bb`=**NAND ANS2** (`afc_aiu_ans`),
+> `84495494ba4a5a5`=**AOP coprocessor** (`arm-io/aop-smbox`), `d8a4ba2885027aa`=**PMIC** (`hammerfest-spmi`),
+> `89994699affdef`=**secure-boot/manifest**, `62039c63193986a`=**SEP**, `7ab90c923dae682`=**boot kernel**.
+>
+> Giới hạn còn lại: tên file đầy đủ vẫn bị xoá trong binary RELEASE (chỉ còn hằng số hash), nên vài hash ít
+> chuỗi lân cận vẫn để module theo RipperDoc (HIGH) hoặc UNKNOWN — KHÔNG bịa.
+
+
 ## 1. Thiết bị mục tiêu (đã xác minh)
 | Trường | Giá trị | Kết luận |
 |---|---|---|

@@ -1,0 +1,347 @@
+[
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3974bfd3d441da3",
+    "trace_value": null,
+    "binary_offset": "0x414c",
+    "function_address": "0x414c",
+    "n_call_sites": 5,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": "apps/iBoot/main.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x414c",
+      "str: debug-uarts, Local, Remote, dev, USB_"
+    ],
+    "description_vi": "apps/iBoot/main.c - iBoot main (rd+addr; ev:debug-uarts)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "84495494ba4a5a5",
+    "trace_value": null,
+    "binary_offset": "0x3fa18",
+    "function_address": "0x3fa18",
+    "n_call_sites": 5,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x3fa18",
+      "str: arm-io/aop-smbox, arm-io/aop2-smbox, arm-io/isp, isp-mobile-defect, fuse_aciphy_0"
+    ],
+    "description_vi": "AOP mailbox/coprocessor (ev:arm-io/aop-smbox)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "970995cadb21431",
+    "trace_value": null,
+    "binary_offset": "0xd534",
+    "function_address": "0xd534",
+    "n_call_sites": 7,
+    "module": "DRAM",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0xd534"
+    ],
+    "description_vi": "DCS/DRAM (ev:dcs_get_memory_info,dcs_set_ch_*)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "89994699affdef",
+    "trace_value": null,
+    "binary_offset": "0x176710",
+    "function_address": "0x176710",
+    "n_call_sites": 2,
+    "module": "FIRMWARE_LOADING",
+    "ripperdoc_file": "lib/manifest_handoff/manifest_handoff.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x176710",
+      "str: boot-object-manifests, secure-boot-hashes, state"
+    ],
+    "description_vi": "manifest_handoff (ev:secure-boot-hashes,boot-object-manifests)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "62039c63193986a",
+    "trace_value": null,
+    "binary_offset": "0x1ac874",
+    "function_address": "0x1ac874",
+    "n_call_sites": 2,
+    "module": "FIRMWARE_LOADING",
+    "ripperdoc_file": "lib/sepfw/sepfirmware.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1ac874"
+    ],
+    "description_vi": "SEP firmware (ev:sep/iop-sep-nub; rd:sepfirmware.c)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "7ab90c923dae682",
+    "trace_value": null,
+    "binary_offset": "0x1120",
+    "function_address": "0x1120",
+    "n_call_sites": 8,
+    "module": "KERNEL_BOOT",
+    "ripperdoc_file": "apps/iBoot/boot.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1120",
+      "str: /boot"
+    ],
+    "description_vi": "apps/iBoot/boot.c - boot kernel (ev:/boot,boot-path)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "11a12b6063c71bb",
+    "trace_value": null,
+    "binary_offset": "0xb3cc",
+    "function_address": "0xb3cc",
+    "n_call_sites": 4,
+    "module": "NAND_ANS",
+    "ripperdoc_file": "drivers/apple/ans2/ans2.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0xb3cc",
+      "str: fsna"
+    ],
+    "description_vi": "ans2.c - NAND controller ANS2 (ev:afc_aiu_ans,fsna)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d8a4ba2885027aa",
+    "trace_value": null,
+    "binary_offset": "0x832a8",
+    "function_address": "0x832a8",
+    "n_call_sites": 6,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x832a8",
+      "str: arm-io, optical-dev-card-id, aop-spmi0/hammerfest-spmi/hammerfest, function-enable-pre-p2, function-enable"
+    ],
+    "description_vi": "PMIC Apple (ev:hammerfest-spmi,llc-green,dcvrr)",
+    "confidence": "VERIFIED"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "af714dbce4d39c3",
+    "trace_value": null,
+    "binary_offset": "0x206d4",
+    "function_address": "0x206d4",
+    "n_call_sites": 3,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x206d4"
+    ],
+    "description_vi": "nvram/env? (ev:SystemAudioVolumeSaved)",
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a3ca66f2d546829",
+    "trace_value": null,
+    "binary_offset": "0x150928",
+    "function_address": "0x150928",
+    "n_call_sites": 4,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": "drivers/apple/smc/smc.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x150928"
+    ],
+    "description_vi": "smc/smc.c - SMC (addr verified; rd)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "8d3ff3cd3759614",
+    "trace_value": null,
+    "binary_offset": "0x1e33a4",
+    "function_address": "0x1e33a4",
+    "n_call_sites": 5,
+    "module": "CPU_EARLY_BOOT",
+    "ripperdoc_file": "lib/rtbuddy/rtbuddy.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1e33a4"
+    ],
+    "description_vi": "rtbuddy.c - coprocessor RTKit (addr verified; rd)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "382b60ab9c8d005",
+    "trace_value": null,
+    "binary_offset": "0x676e0",
+    "function_address": "0x676e0",
+    "n_call_sites": 1,
+    "module": "DRAM",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x676e0",
+      "str: mcu"
+    ],
+    "description_vi": "MCU/DRAM (ev:mcu)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6e26078e119d4f2",
+    "trace_value": null,
+    "binary_offset": "0x1b2748",
+    "function_address": "0x1b2748",
+    "n_call_sites": 3,
+    "module": "FIRMWARE_LOADING",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1b2748",
+      "str: aptk"
+    ],
+    "description_vi": "image4/trust (ev:aptk,seal,trst)",
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3d8efc6452c6cc3",
+    "trace_value": null,
+    "binary_offset": "0x194a4c",
+    "function_address": "0x194a4c",
+    "n_call_sites": 6,
+    "module": "KERNEL_BOOT",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x194a4c"
+    ],
+    "description_vi": "boot/macho (ev:__TEXT,one-time-boot-command)",
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "490dd6a1de0c147",
+    "trace_value": null,
+    "binary_offset": "0x1dbe88",
+    "function_address": "0x1dbe88",
+    "n_call_sites": 3,
+    "module": "KERNEL_BOOT",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1dbe88",
+      "str: -address, %s%s%s"
+    ],
+    "description_vi": "boot breadcrumbs (ev:disable-boot-breadcrumbs,BOOT/DONE)",
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "4fbf8fe65e3b7c6",
+    "trace_value": null,
+    "binary_offset": "0x1b314",
+    "function_address": "0x1b314",
+    "n_call_sites": 8,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": "drivers/dialog/smc/power.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1b314"
+    ],
+    "description_vi": "dialog/smc/power.c - PMIC Dialog (addr verified; module theo RipperDoc)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "e51893b627f0e6e",
+    "trace_value": null,
+    "binary_offset": "0xc816c",
+    "function_address": "0xc816c",
+    "n_call_sites": 4,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": "lib/power/power.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0xc816c"
+    ],
+    "description_vi": "lib/power/power.c (addr verified; rd)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b5255f381ca81f9",
+    "trace_value": null,
+    "binary_offset": "0x1524f0",
+    "function_address": "0x1524f0",
+    "n_call_sites": 4,
+    "module": "PMIC_POWER",
+    "ripperdoc_file": "drivers/apple/smc/power.c",
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1524f0"
+    ],
+    "description_vi": "smc/power.c - SMC nguồn (addr verified; rd)",
+    "confidence": "HIGH"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d6d8d5372d7850a",
+    "trace_value": null,
+    "binary_offset": "0x14d318",
+    "function_address": "0x14d318",
+    "n_call_sites": 2,
+    "module": "UNKNOWN",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x14d318"
+    ],
+    "description_vi": "chưa rõ (ev:use-table-div); xuất hiện rất sớm trong log",
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "956d543d057efe0",
+    "trace_value": null,
+    "binary_offset": "0x16e054",
+    "function_address": "0x16e054",
+    "n_call_sites": 2,
+    "module": "UNKNOWN",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x16e054"
+    ],
+    "description_vi": "helper kiểm size (ev:'size check failed') - dùng chung nhiều nơi",
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cf04bf97efcfb5e",
+    "trace_value": null,
+    "binary_offset": "0x1dc7f4",
+    "function_address": "0x1dc7f4",
+    "n_call_sites": 4,
+    "module": "UNKNOWN",
+    "ripperdoc_file": null,
+    "evidence": [
+      "MOVZ/MOVK const trong iBoot giải mã @0x1dc7f4"
+    ],
+    "description_vi": "chưa rõ; hash LẶP NHIỀU NHẤT, gần vùng boot-breadcrumb @0x1dc7f4",
+    "confidence": "LOW"
+  }
+]

@@ -427,6 +427,12 @@ const ApHash kApHash[] = {
     {"a60aa294185a059", "syscfg"}, {"ee37000f60f2e6c", "syscfg v2"}, {"305e555c8e4b974", "devicetree"},
     {"9ab7ea948e501dd", "mailbox128"}, {"e4a1138e30a0d9b", "mailbox64"}, {"d50aa58e23f4d4e", "IOP coprocessor"},
     {"7311b67eeb2cb49", "SART"},
+    // ===== VERIFIED từ RE iBoot d94 mBoot-20457.62.1 (hay gặp trong log, RipperDoc chưa có) =====
+    {"970995cadb21431", "DRAM (DCS)"},       {"382b60ab9c8d005", "DRAM/MCU"},
+    {"84495494ba4a5a5", "AOP coprocessor"},  {"d8a4ba2885027aa", "PMIC Apple"},
+    {"3d8efc6452c6cc3", "boot/macho"},       {"490dd6a1de0c147", "boot breadcrumbs"},
+    {"6e26078e119d4f2", "image4/trust"},     {"af714dbce4d39c3", "nvram/env"},
+    {"956d543d057efe0", "helper kiểm size"},
     // ===== DẤU HIỆU LỖI (đỏ) =====
     {"2fa51a84caa15d9", "!PANIC LOG"}, {"8d1d6480abe33de", "!CRASH LOG"}, {"1fc16f09f731390", "!crashlog decoder"},
     {"4017cc8f697059e", "!HALT"}, {"6ce7fa4a7965371", "!exception handler"},
