@@ -1,0 +1,1624 @@
+[
+ {
+  "trace_id": "1fc16f09f731390",
+  "function_address": "0x1edd68",
+  "n_call_sites": 5,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/rtbuddy/endpoints/crashlog_decoder.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "4fbf8fe65e3b7c6",
+  "function_address": "0x1b330",
+  "n_call_sites": 3,
+  "module": "PMIC_POWER",
+  "confidence": "HIGH",
+  "in_user_log": true,
+  "ripperdoc_file": "drivers/dialog/smc/power.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "970995cadb21431",
+  "function_address": "0x10050",
+  "n_call_sites": 2,
+  "module": "DRAM",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": [
+   "dcs_init",
+   "DCS Init Config is NOT RIGHT"
+  ]
+ },
+ {
+  "trace_id": "84495494ba4a5a5",
+  "function_address": "0x42620",
+  "n_call_sites": 2,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": [
+   "ptd_data_table"
+  ]
+ },
+ {
+  "trace_id": "a3ca66f2d546829",
+  "function_address": "0x150958",
+  "n_call_sites": 2,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": true,
+  "ripperdoc_file": "drivers/apple/smc/smc.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3d8efc6452c6cc3",
+  "function_address": "0x194c70",
+  "n_call_sites": 2,
+  "module": "KERNEL_BOOT",
+  "confidence": "MEDIUM",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "7d75b065a2383e0",
+  "function_address": "0x199580",
+  "n_call_sites": 2,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "compartments/kernel/metadata",
+   "tunables_offset",
+   "tunables_size",
+   "xkc-present"
+  ]
+ },
+ {
+  "trace_id": "490dd6a1de0c147",
+  "function_address": "0x1dbebc",
+  "n_call_sites": 2,
+  "module": "KERNEL_BOOT",
+  "confidence": "MEDIUM",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "8d1d6480abe33de",
+  "function_address": "0x1ecb38",
+  "n_call_sites": 2,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/rtbuddy/endpoints/crashlog_ep.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "7ab90c923dae682",
+  "function_address": "0x28e8",
+  "n_call_sites": 1,
+  "module": "KERNEL_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": "apps/iBoot/boot.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3974bfd3d441da3",
+  "function_address": "0x5380",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": "apps/iBoot/main.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "b1970933b30d49d",
+  "function_address": "0x6ff8",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "upgrade-fallback-boot-command",
+   "upgrade-retry",
+   "boot-command",
+   "failed to"
+  ]
+ },
+ {
+  "trace_id": "d5edb06fba10593",
+  "function_address": "0x821c",
+  "n_call_sites": 1,
+  "module": "KERNEL_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "recovery-breadcrumbs",
+   "boot-command",
+   "auto-boot",
+   "false"
+  ]
+ },
+ {
+  "trace_id": "11a12b6063c71bb",
+  "function_address": "0xb3e4",
+  "n_call_sites": 1,
+  "module": "NAND_ANS",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": "drivers/apple/ans2/ans2.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": [
+   "fsna"
+  ]
+ },
+ {
+  "trace_id": "a623ae368d5800d",
+  "function_address": "0x19188",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "drivers/apple/sep/sep_client.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "af714dbce4d39c3",
+  "function_address": "0x2138c",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "MEDIUM",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "6476b5993bf0843",
+  "function_address": "0x7fed4",
+  "n_call_sites": 1,
+  "module": "KERNEL_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "sys/boot.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": [
+   "boot-breadcrumbs",
+   "iBoot"
+  ]
+ },
+ {
+  "trace_id": "d8a4ba2885027aa",
+  "function_address": "0x86e58",
+  "n_call_sites": 1,
+  "module": "PMIC_POWER",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "d321190e9bf4a4",
+  "function_address": "0xc797c",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/image/image.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "e51893b627f0e6e",
+  "function_address": "0xc9044",
+  "n_call_sites": 1,
+  "module": "PMIC_POWER",
+  "confidence": "HIGH",
+  "in_user_log": true,
+  "ripperdoc_file": "lib/power/power.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "bafd037d2d80564",
+  "function_address": "0x138e14",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "boot-args",
+   "arm-io/aop/iop-aop-nub"
+  ]
+ },
+ {
+  "trace_id": "cf9b07b0b523013",
+  "function_address": "0x13b278",
+  "n_call_sites": 1,
+  "module": "NAND_ANS",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "drivers/apple/asmi/asmi.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3126e7152a6b845",
+  "function_address": "0x13e094",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "arm-io/dart-%s",
+   "smmu-tunables-instance-%d",
+   "dart-tunables-instance-%d"
+  ]
+ },
+ {
+  "trace_id": "ea2ca38ea8bfa82",
+  "function_address": "0x14874c",
+  "n_call_sites": 1,
+  "module": "DISPLAY_DCP",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "dcpexpert-service",
+   "disp0-service"
+  ]
+ },
+ {
+  "trace_id": "b5255f381ca81f9",
+  "function_address": "0x1538b4",
+  "n_call_sites": 1,
+  "module": "PMIC_POWER",
+  "confidence": "HIGH",
+  "in_user_log": true,
+  "ripperdoc_file": "drivers/apple/smc/power.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "505938abd6cebd8",
+  "function_address": "0x155418",
+  "n_call_sites": 1,
+  "module": "PMIC_POWER",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "drivers/apple/spmi_common/spmi_common.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": [
+   "Response Queue Empty",
+   "lk-h17a"
+  ]
+ },
+ {
+  "trace_id": "6a6e5b077ed3d6f",
+  "function_address": "0x162a64",
+  "n_call_sites": 1,
+  "module": "DEVICETREE",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/devicetree/devicetree_load.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": [
+   "filesize"
+  ]
+ },
+ {
+  "trace_id": "89994699affdef",
+  "function_address": "0x17673c",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": "lib/manifest_handoff/manifest_handoff.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": [
+   "boot-object-manifests",
+   "secure-boot-hashes",
+   "state"
+  ]
+ },
+ {
+  "trace_id": "78faf5021313e82",
+  "function_address": "0x17de44",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/nvram/xnu_nvram/xnu_nvram.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "c2809a91e03d368",
+  "function_address": "0x1845ac",
+  "n_call_sites": 1,
+  "module": "KERNEL_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "panicmedic",
+   "boot-command",
+   "recovery-boot-mode",
+   "auto-boot-once"
+  ]
+ },
+ {
+  "trace_id": "399f11b199f35cf",
+  "function_address": "0x19d320",
+  "n_call_sites": 1,
+  "module": "KERNEL_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "cL4-kernel/mmio",
+   "reg",
+   "compartments",
+   "secure-compartment"
+  ]
+ },
+ {
+  "trace_id": "62039c63193986a",
+  "function_address": "0x1ac908",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "VERIFIED",
+  "in_user_log": true,
+  "ripperdoc_file": "lib/sepfw/sepfirmware.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "a60aa294185a059",
+  "function_address": "0x1b21b4",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/syscfg/syscfg.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": [
+   "%s-%s"
+  ]
+ },
+ {
+  "trace_id": "6e26078e119d4f2",
+  "function_address": "0x1b27b8",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "MEDIUM",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": [
+   "aptk"
+  ]
+ },
+ {
+  "trace_id": "ee37000f60f2e6c",
+  "function_address": "0x1b5870",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/syscfg/format/syscfg_v2/syscfg_v2.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "5f1be8907cf85ae",
+  "function_address": "0x1b7158",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/trustcache/trustcache.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "b347e76762be1ba",
+  "function_address": "0x1cf4dc",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": "platform/generic/platform_indep.c",
+  "evidence": [
+   "RipperDoc-file",
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "sep",
+   "iop-sep-nub",
+   "rom-panic-bytes"
+  ]
+ },
+ {
+  "trace_id": "1933eae562919bd",
+  "function_address": "0x1d66fc",
+  "n_call_sites": 1,
+  "module": "USB",
+  "confidence": "VERIFIED",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "auto-string"
+  ],
+  "evidence_strings": [
+   "rsm-usb"
+  ]
+ },
+ {
+  "trace_id": "8d3ff3cd3759614",
+  "function_address": "0x1e7ac8",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": true,
+  "ripperdoc_file": "lib/rtbuddy/rtbuddy.c",
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "1a618789140ad84",
+  "function_address": "0x1eb1cc",
+  "n_call_sites": 1,
+  "module": "FIRMWARE_LOADING",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/rtbuddy/rtkit_firmware.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": [
+   "__TEXT"
+  ]
+ },
+ {
+  "trace_id": "2d2fa2a9625c0de",
+  "function_address": "0x1ec634",
+  "n_call_sites": 1,
+  "module": "CPU_EARLY_BOOT",
+  "confidence": "HIGH",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/rtbuddy/endpoints/syslog_ep.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3ad431152d1304b",
+  "function_address": "0x4e608",
+  "n_call_sites": 3,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "1d48c592ce4f38c",
+  "function_address": "0x39da4",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": "platform/generic/platform_dep.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "adc1ce7fe5a8e28",
+  "function_address": "0x4f3ac",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "e39b68e8eedc0f9",
+  "function_address": "0x79ffc",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "eaa42379f549cbe",
+  "function_address": "0x80464",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": "sys/debug.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "503b7933ad51055",
+  "function_address": "0xe5af8",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "acd0d4e3949a959",
+  "function_address": "0x15d5c4",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "bd5daa956172d86",
+  "function_address": "0x15e710",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "SystemAudioVolumeExtension"
+  ]
+ },
+ {
+  "trace_id": "9526cec925bde03",
+  "function_address": "0x183808",
+  "n_call_sites": 2,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "BAD MAGIC!"
+  ]
+ },
+ {
+  "trace_id": "29093de751e1f6a",
+  "function_address": "0x3a18",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "1acdcc3cfc5dd2e",
+  "function_address": "0xcecc",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "8f871f6069439d2",
+  "function_address": "0x10334",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": "drivers/apple/dockchannel/dockchannel_uart.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "89bd92a70b8b9f1",
+  "function_address": "0x19ae8",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "ef73aa55d4b0ee4",
+  "function_address": "0x1a3f8",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3bdace14b1a9a68",
+  "function_address": "0x30394",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "368a9bee26e56b8",
+  "function_address": "0x30e14",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "lp-nsih",
+   "lp-spih"
+  ]
+ },
+ {
+  "trace_id": "3e00011eac7de47",
+  "function_address": "0x32328",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "742bbab1dc2c2e1",
+  "function_address": "0x326d4",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "panicmedic-telemetry"
+  ]
+ },
+ {
+  "trace_id": "295545676419a9",
+  "function_address": "0x47abc",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "arm-io",
+   "ispRtb"
+  ]
+ },
+ {
+  "trace_id": "cb69f152df6d162",
+  "function_address": "0x4cb10",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "b1c74bcaa46d25d",
+  "function_address": "0x4d7a0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "32d9dd4d347dd4b",
+  "function_address": "0x5f28c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "7aa9eee66bb5615",
+  "function_address": "0x5f450",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "2ebd52e75893348",
+  "function_address": "0x77168",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "c2899c2a7ce6af6",
+  "function_address": "0x77c40",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "6720fb391125229",
+  "function_address": "0x7b7fc",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "2d0c1e4e8dfa527",
+  "function_address": "0x7be80",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "8fde0d22835c528",
+  "function_address": "0x7e9f8",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "16c6345e441bab9",
+  "function_address": "0x89538",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "2b20ae91bbd677b",
+  "function_address": "0xcb140",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "d25f5bc36c172c3",
+  "function_address": "0xccbd8",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3ddc40fb7f72fe5",
+  "function_address": "0xe8f8c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3b9107561aef41e",
+  "function_address": "0xea040",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "Update",
+   "Recovery",
+   "Hardware"
+  ]
+ },
+ {
+  "trace_id": "3a2af965d49e02c",
+  "function_address": "0x136630",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "c8fcb951d0b2a99",
+  "function_address": "0x136aec",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "1267fbbf3ead3af",
+  "function_address": "0x137568",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "21f4c45174fbaac",
+  "function_address": "0x1383f4",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "mbox-index"
+  ]
+ },
+ {
+  "trace_id": "175500fb999e158",
+  "function_address": "0x13c30c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "6b5f3c9b59dd40",
+  "function_address": "0x145cb4",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "ae3f3a502ae40bb",
+  "function_address": "0x14adc8",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "d6d8d5372d7850a",
+  "function_address": "0x14d50c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "LOW",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "3c4fbcacdd5a775",
+  "function_address": "0x14de00",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "89d903be7954dbb",
+  "function_address": "0x14f0f4",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "6bb4b9e59fb4b55",
+  "function_address": "0x152024",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "663cc09011c5318",
+  "function_address": "0x15216c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "f7cef2dd70ceeed",
+  "function_address": "0x1548e4",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "e3119da927ae88f",
+  "function_address": "0x15686c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "c324d6064f24ffd",
+  "function_address": "0x1570f8",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "4205a3329fb8d20",
+  "function_address": "0x15aec0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "cd5e856e6f3a01e",
+  "function_address": "0x15bef0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "e2846af5eb52553",
+  "function_address": "0x164170",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/env/env.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "b0296e4c19539a0",
+  "function_address": "0x164914",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "GFX"
+  ]
+ },
+ {
+  "trace_id": "9dd7a41e3b2bbad",
+  "function_address": "0x1681e0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/handoff/handoff.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "12fee2c9d9c358a",
+  "function_address": "0x16879c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": "lib/himem/himem.c",
+  "evidence": [
+   "RipperDoc-file"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "219dba2579a11e6",
+  "function_address": "0x169c44",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "acb14013a20473b",
+  "function_address": "0x16a3c0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "iboot_nefw"
+  ]
+ },
+ {
+  "trace_id": "289bddaf9561750",
+  "function_address": "0x16c290",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "956d543d057efe0",
+  "function_address": "0x16e080",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "2dc92642a4f3ce5",
+  "function_address": "0x172a84",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "lopl&"
+  ]
+ },
+ {
+  "trace_id": "36c89a6d493dd03",
+  "function_address": "0x1743bc",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "6dc91ab93ff8fbd",
+  "function_address": "0x179158",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "%s=",
+   "%#x"
+  ]
+ },
+ {
+  "trace_id": "e62f453327738a",
+  "function_address": "0x17c89c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "64383f188f1c630",
+  "function_address": "0x17e26c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "8db7fb8c45df35d",
+  "function_address": "0x1862f0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "filesize"
+  ]
+ },
+ {
+  "trace_id": "7fbdabb2dfe44d2",
+  "function_address": "0x1a9850",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": [
+   "asc-data-isolation-",
+   "-auxkc-present",
+   "data-isolation",
+   "asc-data-isolation"
+  ]
+ },
+ {
+  "trace_id": "98135ad8ba33e4e",
+  "function_address": "0x1aa7a0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "55c6a7479f57c2a",
+  "function_address": "0x1b5178",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "852d9777685f7a3",
+  "function_address": "0x1b5f70",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "68bdc1e4704acfc",
+  "function_address": "0x1b67ec",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "9eede9007e56bd4",
+  "function_address": "0x1d05f0",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "65fb17f049557b3",
+  "function_address": "0x1d4938",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "712eab68cfed342",
+  "function_address": "0x1d6524",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "e9a72272d51c20",
+  "function_address": "0x1d7fe4",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "bbd7eb0a5764bd5",
+  "function_address": "0x1db59c",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "cf04bf97efcfb5e",
+  "function_address": "0x1e1c44",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "LOW",
+  "in_user_log": true,
+  "ripperdoc_file": null,
+  "evidence": [
+   "RE-chi-tiet"
+  ],
+  "evidence_strings": []
+ },
+ {
+  "trace_id": "85f9aa7c54513e8",
+  "function_address": "0x1ef410",
+  "n_call_sites": 1,
+  "module": "UNKNOWN",
+  "confidence": "MEDIUM",
+  "in_user_log": false,
+  "ripperdoc_file": null,
+  "evidence": [
+   "addr-only"
+  ],
+  "evidence_strings": []
+ }
+]

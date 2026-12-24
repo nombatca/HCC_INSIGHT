@@ -81,3 +81,12 @@ python3 tools/iboot_trace/fetch_iboot.py iPhone17,2 <BUILDID>
 - Gom **nhiều log máy TỐT cùng model** → `compare_logs.py` khoanh module cho các hash UNKNOWN theo ngữ cảnh (nâng UNKNOWN→MEDIUM bằng quan sát, vẫn không bịa).
 - Với **SoC ≤ A11** (checkm8) có thể giải mã iBoot hợp pháp bằng key công khai → RE để lấy mapping VERIFIED; nhiều hash file **dùng chung** giữa các đời nên suy được cho A18.
 - Không có đường hợp pháp lấy mapping VERIFIED cho iBoot A18 Pro từ nguồn công khai hiện nay.
+
+## 9. Quét TOÀN BỘ iBoot - mở rộng bảng hash
+Quét hết binary (không chỉ hash trong log):
+- **288 call-site** của logger `%llx:%d`, **117 hash phân biệt** (= 117 file nguồn có log).
+- **Kiểm chéo: 31/102 hash RipperDoc trùng khớp** hằng số trong binary -> xác thực cả hai nguồn.
+- Cả 20 hash trong log của bạn đều nằm trong 117 này.
+- Gán module: **41/117 có module** (18 VERIFIED + 19 HIGH), còn lại có sẵn **địa chỉ hàm + số call-site**.
+- File: `iboot_full_db.json/csv`; script `fullscan.py` (trích hash), `expand.py`+`finalexp.py` (gán module).
+- Parser trên máy: thêm 13 hash mới có module -> phủ gần hết hash hay gặp.

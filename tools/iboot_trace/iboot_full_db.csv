@@ -1,0 +1,118 @@
+trace_id,function_address,n_call_sites,module,confidence,in_user_log,ripperdoc_file,evidence,evidence_strings
+1fc16f09f731390,0x1edd68,5,CPU_EARLY_BOOT,HIGH,False,lib/rtbuddy/endpoints/crashlog_decoder.c,RipperDoc-file,
+4fbf8fe65e3b7c6,0x1b330,3,PMIC_POWER,HIGH,True,drivers/dialog/smc/power.c,RE-chi-tiet,
+970995cadb21431,0x10050,2,DRAM,VERIFIED,True,,RE-chi-tiet,dcs_init; DCS Init Config is NOT RIGHT
+84495494ba4a5a5,0x42620,2,CPU_EARLY_BOOT,VERIFIED,True,,RE-chi-tiet,ptd_data_table
+a3ca66f2d546829,0x150958,2,CPU_EARLY_BOOT,HIGH,True,drivers/apple/smc/smc.c,RE-chi-tiet,
+3d8efc6452c6cc3,0x194c70,2,KERNEL_BOOT,MEDIUM,True,,RE-chi-tiet,
+7d75b065a2383e0,0x199580,2,CPU_EARLY_BOOT,VERIFIED,False,,auto-string,compartments/kernel/metadata; tunables_offset; tunables_size; xkc-present
+490dd6a1de0c147,0x1dbebc,2,KERNEL_BOOT,MEDIUM,True,,RE-chi-tiet,
+8d1d6480abe33de,0x1ecb38,2,CPU_EARLY_BOOT,HIGH,False,lib/rtbuddy/endpoints/crashlog_ep.c,RipperDoc-file,
+7ab90c923dae682,0x28e8,1,KERNEL_BOOT,VERIFIED,True,apps/iBoot/boot.c,RE-chi-tiet,
+3974bfd3d441da3,0x5380,1,CPU_EARLY_BOOT,VERIFIED,True,apps/iBoot/main.c,RE-chi-tiet,
+b1970933b30d49d,0x6ff8,1,FIRMWARE_LOADING,VERIFIED,False,,auto-string,upgrade-fallback-boot-command; upgrade-retry; boot-command; failed to
+d5edb06fba10593,0x821c,1,KERNEL_BOOT,VERIFIED,False,,auto-string,recovery-breadcrumbs; boot-command; auto-boot; false
+11a12b6063c71bb,0xb3e4,1,NAND_ANS,VERIFIED,True,drivers/apple/ans2/ans2.c,RE-chi-tiet,fsna
+a623ae368d5800d,0x19188,1,FIRMWARE_LOADING,HIGH,False,drivers/apple/sep/sep_client.c,RipperDoc-file,
+af714dbce4d39c3,0x2138c,1,CPU_EARLY_BOOT,MEDIUM,True,,RE-chi-tiet,
+6476b5993bf0843,0x7fed4,1,KERNEL_BOOT,HIGH,False,sys/boot.c,RipperDoc-file,boot-breadcrumbs; iBoot
+d8a4ba2885027aa,0x86e58,1,PMIC_POWER,VERIFIED,True,,RE-chi-tiet,
+d321190e9bf4a4,0xc797c,1,FIRMWARE_LOADING,HIGH,False,lib/image/image.c,RipperDoc-file,
+e51893b627f0e6e,0xc9044,1,PMIC_POWER,HIGH,True,lib/power/power.c,RE-chi-tiet,
+bafd037d2d80564,0x138e14,1,CPU_EARLY_BOOT,VERIFIED,False,,auto-string,boot-args; arm-io/aop/iop-aop-nub
+cf9b07b0b523013,0x13b278,1,NAND_ANS,HIGH,False,drivers/apple/asmi/asmi.c,RipperDoc-file,
+3126e7152a6b845,0x13e094,1,CPU_EARLY_BOOT,VERIFIED,False,,auto-string,arm-io/dart-%s; smmu-tunables-instance-%d; dart-tunables-instance-%d
+ea2ca38ea8bfa82,0x14874c,1,DISPLAY_DCP,VERIFIED,False,,auto-string,dcpexpert-service; disp0-service
+b5255f381ca81f9,0x1538b4,1,PMIC_POWER,HIGH,True,drivers/apple/smc/power.c,RE-chi-tiet,
+505938abd6cebd8,0x155418,1,PMIC_POWER,HIGH,False,drivers/apple/spmi_common/spmi_common.c,RipperDoc-file,Response Queue Empty; lk-h17a
+6a6e5b077ed3d6f,0x162a64,1,DEVICETREE,HIGH,False,lib/devicetree/devicetree_load.c,RipperDoc-file,filesize
+89994699affdef,0x17673c,1,FIRMWARE_LOADING,VERIFIED,True,lib/manifest_handoff/manifest_handoff.c,RE-chi-tiet,boot-object-manifests; secure-boot-hashes; state
+78faf5021313e82,0x17de44,1,CPU_EARLY_BOOT,HIGH,False,lib/nvram/xnu_nvram/xnu_nvram.c,RipperDoc-file,
+c2809a91e03d368,0x1845ac,1,KERNEL_BOOT,VERIFIED,False,,auto-string,panicmedic; boot-command; recovery-boot-mode; auto-boot-once
+399f11b199f35cf,0x19d320,1,KERNEL_BOOT,VERIFIED,False,,auto-string,cL4-kernel/mmio; reg; compartments; secure-compartment
+62039c63193986a,0x1ac908,1,FIRMWARE_LOADING,VERIFIED,True,lib/sepfw/sepfirmware.c,RE-chi-tiet,
+a60aa294185a059,0x1b21b4,1,CPU_EARLY_BOOT,HIGH,False,lib/syscfg/syscfg.c,RipperDoc-file,%s-%s
+6e26078e119d4f2,0x1b27b8,1,FIRMWARE_LOADING,MEDIUM,True,,RE-chi-tiet,aptk
+ee37000f60f2e6c,0x1b5870,1,CPU_EARLY_BOOT,HIGH,False,lib/syscfg/format/syscfg_v2/syscfg_v2.c,RipperDoc-file,
+5f1be8907cf85ae,0x1b7158,1,FIRMWARE_LOADING,HIGH,False,lib/trustcache/trustcache.c,RipperDoc-file,
+b347e76762be1ba,0x1cf4dc,1,CPU_EARLY_BOOT,VERIFIED,False,platform/generic/platform_indep.c,RipperDoc-file|auto-string,sep; iop-sep-nub; rom-panic-bytes
+1933eae562919bd,0x1d66fc,1,USB,VERIFIED,False,,auto-string,rsm-usb
+8d3ff3cd3759614,0x1e7ac8,1,CPU_EARLY_BOOT,HIGH,True,lib/rtbuddy/rtbuddy.c,RE-chi-tiet,
+1a618789140ad84,0x1eb1cc,1,FIRMWARE_LOADING,HIGH,False,lib/rtbuddy/rtkit_firmware.c,RipperDoc-file,__TEXT
+2d2fa2a9625c0de,0x1ec634,1,CPU_EARLY_BOOT,HIGH,False,lib/rtbuddy/endpoints/syslog_ep.c,RipperDoc-file,
+3ad431152d1304b,0x4e608,3,UNKNOWN,MEDIUM,False,,addr-only,
+1d48c592ce4f38c,0x39da4,2,UNKNOWN,MEDIUM,False,platform/generic/platform_dep.c,RipperDoc-file,
+adc1ce7fe5a8e28,0x4f3ac,2,UNKNOWN,MEDIUM,False,,addr-only,
+e39b68e8eedc0f9,0x79ffc,2,UNKNOWN,MEDIUM,False,,addr-only,
+eaa42379f549cbe,0x80464,2,UNKNOWN,MEDIUM,False,sys/debug.c,RipperDoc-file,
+503b7933ad51055,0xe5af8,2,UNKNOWN,MEDIUM,False,,addr-only,
+acd0d4e3949a959,0x15d5c4,2,UNKNOWN,MEDIUM,False,,addr-only,
+bd5daa956172d86,0x15e710,2,UNKNOWN,MEDIUM,False,,addr-only,SystemAudioVolumeExtension
+9526cec925bde03,0x183808,2,UNKNOWN,MEDIUM,False,,addr-only,BAD MAGIC!
+29093de751e1f6a,0x3a18,1,UNKNOWN,MEDIUM,False,,addr-only,
+1acdcc3cfc5dd2e,0xcecc,1,UNKNOWN,MEDIUM,False,,addr-only,
+8f871f6069439d2,0x10334,1,UNKNOWN,MEDIUM,False,drivers/apple/dockchannel/dockchannel_uart.c,RipperDoc-file,
+89bd92a70b8b9f1,0x19ae8,1,UNKNOWN,MEDIUM,False,,addr-only,
+ef73aa55d4b0ee4,0x1a3f8,1,UNKNOWN,MEDIUM,False,,addr-only,
+3bdace14b1a9a68,0x30394,1,UNKNOWN,MEDIUM,False,,addr-only,
+368a9bee26e56b8,0x30e14,1,UNKNOWN,MEDIUM,False,,addr-only,lp-nsih; lp-spih
+3e00011eac7de47,0x32328,1,UNKNOWN,MEDIUM,False,,addr-only,
+742bbab1dc2c2e1,0x326d4,1,UNKNOWN,MEDIUM,False,,addr-only,panicmedic-telemetry
+295545676419a9,0x47abc,1,UNKNOWN,MEDIUM,False,,addr-only,arm-io; ispRtb
+cb69f152df6d162,0x4cb10,1,UNKNOWN,MEDIUM,False,,addr-only,
+b1c74bcaa46d25d,0x4d7a0,1,UNKNOWN,MEDIUM,False,,addr-only,
+32d9dd4d347dd4b,0x5f28c,1,UNKNOWN,MEDIUM,False,,addr-only,
+7aa9eee66bb5615,0x5f450,1,UNKNOWN,MEDIUM,False,,addr-only,
+2ebd52e75893348,0x77168,1,UNKNOWN,MEDIUM,False,,addr-only,
+c2899c2a7ce6af6,0x77c40,1,UNKNOWN,MEDIUM,False,,addr-only,
+6720fb391125229,0x7b7fc,1,UNKNOWN,MEDIUM,False,,addr-only,
+2d0c1e4e8dfa527,0x7be80,1,UNKNOWN,MEDIUM,False,,addr-only,
+8fde0d22835c528,0x7e9f8,1,UNKNOWN,MEDIUM,False,,addr-only,
+16c6345e441bab9,0x89538,1,UNKNOWN,MEDIUM,False,,addr-only,
+2b20ae91bbd677b,0xcb140,1,UNKNOWN,MEDIUM,False,,addr-only,
+d25f5bc36c172c3,0xccbd8,1,UNKNOWN,MEDIUM,False,,addr-only,
+3ddc40fb7f72fe5,0xe8f8c,1,UNKNOWN,MEDIUM,False,,addr-only,
+3b9107561aef41e,0xea040,1,UNKNOWN,MEDIUM,False,,addr-only,Update; Recovery; Hardware
+3a2af965d49e02c,0x136630,1,UNKNOWN,MEDIUM,False,,addr-only,
+c8fcb951d0b2a99,0x136aec,1,UNKNOWN,MEDIUM,False,,addr-only,
+1267fbbf3ead3af,0x137568,1,UNKNOWN,MEDIUM,False,,addr-only,
+21f4c45174fbaac,0x1383f4,1,UNKNOWN,MEDIUM,False,,addr-only,mbox-index
+175500fb999e158,0x13c30c,1,UNKNOWN,MEDIUM,False,,addr-only,
+6b5f3c9b59dd40,0x145cb4,1,UNKNOWN,MEDIUM,False,,addr-only,
+ae3f3a502ae40bb,0x14adc8,1,UNKNOWN,MEDIUM,False,,addr-only,
+d6d8d5372d7850a,0x14d50c,1,UNKNOWN,LOW,True,,RE-chi-tiet,
+3c4fbcacdd5a775,0x14de00,1,UNKNOWN,MEDIUM,False,,addr-only,
+89d903be7954dbb,0x14f0f4,1,UNKNOWN,MEDIUM,False,,addr-only,
+6bb4b9e59fb4b55,0x152024,1,UNKNOWN,MEDIUM,False,,addr-only,
+663cc09011c5318,0x15216c,1,UNKNOWN,MEDIUM,False,,addr-only,
+f7cef2dd70ceeed,0x1548e4,1,UNKNOWN,MEDIUM,False,,addr-only,
+e3119da927ae88f,0x15686c,1,UNKNOWN,MEDIUM,False,,addr-only,
+c324d6064f24ffd,0x1570f8,1,UNKNOWN,MEDIUM,False,,addr-only,
+4205a3329fb8d20,0x15aec0,1,UNKNOWN,MEDIUM,False,,addr-only,
+cd5e856e6f3a01e,0x15bef0,1,UNKNOWN,MEDIUM,False,,addr-only,
+e2846af5eb52553,0x164170,1,UNKNOWN,MEDIUM,False,lib/env/env.c,RipperDoc-file,
+b0296e4c19539a0,0x164914,1,UNKNOWN,MEDIUM,False,,addr-only,GFX
+9dd7a41e3b2bbad,0x1681e0,1,UNKNOWN,MEDIUM,False,lib/handoff/handoff.c,RipperDoc-file,
+12fee2c9d9c358a,0x16879c,1,UNKNOWN,MEDIUM,False,lib/himem/himem.c,RipperDoc-file,
+219dba2579a11e6,0x169c44,1,UNKNOWN,MEDIUM,False,,addr-only,
+acb14013a20473b,0x16a3c0,1,UNKNOWN,MEDIUM,False,,addr-only,iboot_nefw
+289bddaf9561750,0x16c290,1,UNKNOWN,MEDIUM,False,,addr-only,
+956d543d057efe0,0x16e080,1,UNKNOWN,MEDIUM,True,,RE-chi-tiet,
+2dc92642a4f3ce5,0x172a84,1,UNKNOWN,MEDIUM,False,,addr-only,lopl&
+36c89a6d493dd03,0x1743bc,1,UNKNOWN,MEDIUM,False,,addr-only,
+6dc91ab93ff8fbd,0x179158,1,UNKNOWN,MEDIUM,False,,addr-only,%s=; %#x
+e62f453327738a,0x17c89c,1,UNKNOWN,MEDIUM,False,,addr-only,
+64383f188f1c630,0x17e26c,1,UNKNOWN,MEDIUM,False,,addr-only,
+8db7fb8c45df35d,0x1862f0,1,UNKNOWN,MEDIUM,False,,addr-only,filesize
+7fbdabb2dfe44d2,0x1a9850,1,UNKNOWN,MEDIUM,False,,addr-only,asc-data-isolation-; -auxkc-present; data-isolation; asc-data-isolation
+98135ad8ba33e4e,0x1aa7a0,1,UNKNOWN,MEDIUM,False,,addr-only,
+55c6a7479f57c2a,0x1b5178,1,UNKNOWN,MEDIUM,False,,addr-only,
+852d9777685f7a3,0x1b5f70,1,UNKNOWN,MEDIUM,False,,addr-only,
+68bdc1e4704acfc,0x1b67ec,1,UNKNOWN,MEDIUM,False,,addr-only,
+9eede9007e56bd4,0x1d05f0,1,UNKNOWN,MEDIUM,False,,addr-only,
+65fb17f049557b3,0x1d4938,1,UNKNOWN,MEDIUM,False,,addr-only,
+712eab68cfed342,0x1d6524,1,UNKNOWN,MEDIUM,False,,addr-only,
+e9a72272d51c20,0x1d7fe4,1,UNKNOWN,MEDIUM,False,,addr-only,
+bbd7eb0a5764bd5,0x1db59c,1,UNKNOWN,MEDIUM,False,,addr-only,
+cf04bf97efcfb5e,0x1e1c44,1,UNKNOWN,LOW,True,,RE-chi-tiet,
+85f9aa7c54513e8,0x1ef410,1,UNKNOWN,MEDIUM,False,,addr-only,

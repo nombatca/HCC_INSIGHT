@@ -434,6 +434,12 @@ const ApHash kApHash[] = {
     {"6e26078e119d4f2", "image4/trust"},     {"af714dbce4d39c3", "nvram/env"},
     {"956d543d057efe0", "helper kiểm size"}, {"cf04bf97efcfb5e", "màn (display/panel)"},
     {"d6d8d5372d7850a", "I2C bus (sớm)"},
+    // ===== Mở rộng từ quét toàn bộ iBoot (117 hash) - hash mới có module =====
+    {"7d75b065a2383e0", "early-boot"},  {"b1970933b30d49d", "firmware"},   {"d5edb06fba10593", "boot"},
+    {"6476b5993bf0843", "boot"},        {"bafd037d2d80564", "early-boot"}, {"3126e7152a6b845", "early-boot"},
+    {"ea2ca38ea8bfa82", "màn"},         {"6a6e5b077ed3d6f", "devicetree"}, {"c2809a91e03d368", "boot"},
+    {"399f11b199f35cf", "boot"},        {"b347e76762be1ba", "platform"},   {"1933eae562919bd", "USB"},
+    {"2d2fa2a9625c0de", "RTKit syslog"},
     // ===== DẤU HIỆU LỖI (đỏ) =====
     {"2fa51a84caa15d9", "!PANIC LOG"}, {"8d1d6480abe33de", "!CRASH LOG"}, {"1fc16f09f731390", "!crashlog decoder"},
     {"4017cc8f697059e", "!HALT"}, {"6ce7fa4a7965371", "!exception handler"},
