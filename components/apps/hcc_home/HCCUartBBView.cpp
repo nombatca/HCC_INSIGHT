@@ -390,6 +390,102 @@ void baselineName(const char *log, char *out, int cap)
     snprintf(out, cap, "uart_ref_%s.txt", safe[0] ? safe : "default");
 }
 
+// ===== Giải mã log AP iBoot (Apple): hash = băm TÊN FILE nguồn, số sau ':' = SỐ DÒNG =====
+// Bảng tra hash->hệ thống (nguồn: wiki.ripperdoc - decompile + rò rỉ iBoot). Chỉ phần
+// hữu ích cho sửa chữa; tên để người thợ hiểu khối nào đang chạy / chết.
+struct ApHash { const char *h; const char *name; };
+const ApHash kApHash[] = {
+    // Nguồn / SMC / coprocessor
+    {"4fbf8fe65e3b7c6", "PMIC Dialog (nguồn)"}, {"b5255f381ca81f9", "SMC nguồn"},
+    {"a3ca66f2d546829", "SMC"},                 {"e51893b627f0e6e", "nguồn (power)"},
+    {"8d3ff3cd3759614", "coprocessor RTKit"},   {"1a618789140ad84", "RTKit firmware"},
+    {"9dd7a41e3b2bbad", "handoff"},             {"89994699affdef", "manifest handoff"},
+    {"3974bfd3d441da3", "iBoot main"},          {"7ab90c923dae682", "boot kernel"},
+    {"cbc0ab19870954d", "firmware"},            {"dce7b01f6ef60a3", "kernelcache"},
+    // Bus / ngắt / GPIO
+    {"505938abd6cebd8", "SPMI bus"}, {"6369a885c7def0d", "ngắt AIC"}, {"b2ab4e1701ff796", "GPIO"},
+    // NAND / lưu trữ
+    {"11a12b6063c71bb", "NAND (ANS2)"}, {"d64e4ac4ef51039", "NVMe"}, {"16fc6bd46eff0a3", "NVMe blockdev"},
+    {"cf9b07b0b523013", "storage ASMI"}, {"b1c4237c7bcbc28", "NOR SPI flash"}, {"9646deccc5a07df", "NOR flash"},
+    {"622f0e2b53ba400", "APFS io"}, {"9905b4edc794469", "APFS"}, {"3118294eda38cde", "filesystem"},
+    // DDR (RAM)
+    {"6974d0e64a41c38", "DDR (DCS)"}, {"9d29bff3de2f1d0", "DDR calib"}, {"ec06a4d16c8adb1", "DDR (DCS)"},
+    {"f4f3c0599de776b", "MIU bộ nhớ"},
+    // Màn hình
+    {"29e183cf63ce738", "màn (Summit PMIC)"}, {"45a054fc6ed9cb1", "màn (ADFE)"}, {"128ee05ea06efe3", "màn (ADBE)"},
+    {"c3bf8bce75d7900", "MIPI DSI (màn)"}, {"d6ff466fdb426fd", "vẽ logo"}, {"e07221ad418c9d8", "dither (màn)"},
+    // USB / DFU / UART
+    {"44792db82801d1", "DFU"}, {"a1d0368c9207c1", "USB controller"}, {"337a834f05a86eb", "USB core"},
+    {"ea0f64a4253252", "USB"}, {"5fb389c880ed083", "USB OTG"}, {"d712657af467eb2", "USB PHY"},
+    {"3dbf4813d23669d", "USB transfer"}, {"8f871f6069439d2", "UART dockchannel"}, {"a3215c29bd45c79", "UART"},
+    // SEP / bảo mật / ảnh
+    {"62039c63193986a", "SEP firmware"}, {"a623ae368d5800d", "SEP client"}, {"5f1be8907cf85ae", "trustcache"},
+    {"5383366e236c433", "AES"}, {"bd8be62280578be", "security"}, {"d321190e9bf4a4", "image"},
+    {"a3a3143604d1cbe", "image4"}, {"ad486fa393ec77a", "image4 partial"},
+    // NVRAM / cấu hình / mailbox
+    {"78faf5021313e82", "NVRAM (xnu)"}, {"19e9cf362ef77c2", "NVRAM"}, {"e2846af5eb52553", "env"},
+    {"a60aa294185a059", "syscfg"}, {"ee37000f60f2e6c", "syscfg v2"}, {"305e555c8e4b974", "devicetree"},
+    {"9ab7ea948e501dd", "mailbox128"}, {"e4a1138e30a0d9b", "mailbox64"}, {"d50aa58e23f4d4e", "IOP coprocessor"},
+    {"7311b67eeb2cb49", "SART"},
+    // ===== DẤU HIỆU LỖI (đỏ) =====
+    {"2fa51a84caa15d9", "!PANIC LOG"}, {"8d1d6480abe33de", "!CRASH LOG"}, {"1fc16f09f731390", "!crashlog decoder"},
+    {"4017cc8f697059e", "!HALT"}, {"6ce7fa4a7965371", "!exception handler"},
+};
+
+const char *apHashName(const char *h, int len)
+{
+    for (const ApHash &e : kApHash)
+        if ((int)strlen(e.h) == len && strncmp(e.h, h, len) == 0) return e.name;
+    return nullptr;
+}
+
+// Quét log: điểm dừng (hash tra-được cuối + số dòng), top 3 hệ thống, và dấu hiệu crash.
+// Trả về tên file crash (bắt đầu bằng '!') nếu có, ngược lại nullptr.
+const char *apHashScan(const char *log, char *stopOut, int stopCap, char *topOut, int topCap)
+{
+    const char *names[48];
+    int cnt[48], nn = 0;
+    const char *crash = nullptr;
+    stopOut[0] = '\0';
+    const char *p = log;
+    while (*p) {
+        const char *bol = p;  // đầu dòng
+        // đếm hex liền
+        int hx = 0;
+        while (p[hx] && ((p[hx] >= '0' && p[hx] <= '9') || (p[hx] >= 'a' && p[hx] <= 'f'))) ++hx;
+        if (hx >= 12 && hx <= 16 && p[hx] == ':') {
+            const char *nm = apHashName(bol, hx);
+            if (nm) {
+                long ln = strtol(p + hx + 1, nullptr, 10);
+                snprintf(stopOut, stopCap, "%s (dòng %ld)", nm[0] == '!' ? nm + 1 : nm, ln);
+                if (nm[0] == '!' && !crash) crash = nm;
+                int i = 0;
+                for (; i < nn; ++i)
+                    if (names[i] == nm) { cnt[i]++; break; }
+                if (i == nn && nn < 48) { names[nn] = nm; cnt[nn] = 1; nn++; }
+            }
+        }
+        // sang dòng sau
+        while (*p && *p != '\n') ++p;
+        while (*p == '\n' || *p == '\r') ++p;
+        if (p == bol) ++p;  // an toàn
+    }
+    // top 3
+    int n = 0;
+    for (int k = 0; k < 3; ++k) {
+        int best = -1;
+        for (int i = 0; i < nn; ++i)
+            if (cnt[i] > 0 && (best < 0 || cnt[i] > cnt[best])) best = i;
+        if (best < 0) break;
+        const char *bn = names[best][0] == '!' ? names[best] + 1 : names[best];
+        n += snprintf(topOut + n, topCap - n, "%s%s x%d", n ? ", " : "", bn, cnt[best]);
+        cnt[best] = 0;
+        if (n > topCap - 24) break;
+    }
+    if (nn == 0) snprintf(topOut, topCap, "(không tra được hash nào)");
+    return crash;
+}
+
 // Dựng bảng chẩn đoán trực quan từ log (baseband Qualcomm hoặc AP). Không kết luận
 // sóng tốt từ SBL1 End; không suy IMEI từ EFS. Log cắt -> trạng thái xám, không báo lỗi giả.
 void buildReport(const char *log, bool truncated, DiagReport &r)
@@ -454,9 +550,11 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         const bool ended = strstr(log, "End of iBoot serial output") != nullptr;
         int iboots = countOcc(log, "iBoot for ");
         if (iboots == 0) iboots = countOcc(log, "Start of iBoot serial output");
+        char apStop[64] = "", apTop[160] = "";
+        const char *apCrash = apHashScan(log, apStop, sizeof(apStop), apTop, sizeof(apTop));
         const bool panic = strstr(log, "panic") || strstr(log, "Panic") ||
                            strstr(log, "AppleARMPlatform") || strstr(log, "WDT") ||
-                           strstr(log, "watchdog");
+                           strstr(log, "watchdog") || (apCrash != nullptr);
         const bool aCut = truncated || !started;
 
         if (model[0]) snprintf(r.title, sizeof(r.title), "%s - %s (d%s)", model, chip, bcode);
@@ -464,7 +562,8 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
 
         if (panic) {
             r.vstate = ST_FAIL;
-            snprintf(r.verdict, sizeof(r.verdict), "Kernel panic / watchdog - lỗi sau iBoot");
+            if (apCrash) snprintf(r.verdict, sizeof(r.verdict), "iBoot lỗi nghiêm trọng - dừng ở %s", apStop);
+            else snprintf(r.verdict, sizeof(r.verdict), "Kernel panic / watchdog - lỗi sau iBoot");
         } else if (iboots > 1) {
             r.vstate = ST_FAIL;
             snprintf(r.verdict, sizeof(r.verdict), "Bootloop - iBoot lặp %d lần", iboots);
@@ -538,6 +637,19 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
                    "(kẹt ở nạp ảnh/xác thực). Nếu bị cắt -> bắt lại từ lúc bật nguồn.");
         }
 
+        // ----- Giải mã hash: điểm dừng + hệ thống hoạt động -----
+        {
+            snprintf(det, sizeof(det),
+                     "Giải mã hash iBoot (hash=tên file nguồn, số=dòng).\n"
+                     "Điểm dừng cuối (file tra được cuối cùng): %s\n"
+                     "Hệ thống chạy nhiều nhất: %s\n"
+                     "%s",
+                     apStop[0] ? apStop : "(không rõ)", apTop,
+                     ended ? "Boot tới cuối bình thường -> điểm dừng chỉ là chat coprocessor, KHÔNG phải lỗi."
+                           : "Nếu máy lỗi: 'điểm dừng cuối' thường là KHỐI CHẾT (vd DDR/NAND/màn/SEP/USB).");
+            addRow(r, "Giải mã hash (điểm dừng)", ST_GRAY, apStop[0] ? apStop : "(không rõ)", det);
+        }
+
         // ----- Khởi động lặp -----
         if (iboots > 1) {
             char pm[32];
@@ -547,12 +659,20 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
             addRow(r, "Khởi động lặp", ST_FAIL, pm, det);
         }
 
-        // ----- Kernel panic -----
+        // ----- Kernel panic / crash (text hoặc hash crashlog/halt) -----
         if (panic) {
-            copyLineWith(log, strstr(log, "panic") ? "panic" : "watchdog", line, sizeof(line));
-            snprintf(det, sizeof(det), "Thấy dấu hiệu panic/watchdog.\ngốc: %s\n-> Lỗi phần mềm/kernel hoặc "
-                     "phần cứng ngoại vi (NAND/PMIC phụ). Cần đọc panic-log qua USB để rõ.", line[0] ? line : "?");
-            addRow(r, "Kernel panic", ST_FAIL, "panic/WDT", det);
+            if (apCrash) {  // bắt từ hash: paniclog/crashlog/halt/exception
+                snprintf(det, sizeof(det),
+                         "iBoot gọi khối lỗi: %s (%s).\n-> iBoot GẶP LỖI NGHIÊM TRỌNG, không boot bình thường. "
+                         "Xem 'điểm dừng cuối' để biết khối chết; đọc panic-log qua USB để rõ chi tiết.",
+                         apCrash + 1, apStop[0] ? apStop : "?");
+                addRow(r, "Lỗi nghiêm trọng iBoot", ST_FAIL, apCrash + 1, det);
+            } else {
+                copyLineWith(log, strstr(log, "panic") ? "panic" : "watchdog", line, sizeof(line));
+                snprintf(det, sizeof(det), "Thấy dấu hiệu panic/watchdog.\ngốc: %s\n-> Lỗi phần mềm/kernel hoặc "
+                         "phần cứng ngoại vi (NAND/PMIC phụ). Cần đọc panic-log qua USB để rõ.", line[0] ? line : "?");
+                addRow(r, "Kernel panic", ST_FAIL, "panic/WDT", det);
+            }
         }
 
         // ----- Ghi chú retail -----
