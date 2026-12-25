@@ -1,5 +1,4 @@
 #include "HCCUSBTransport.hpp"
-#include "HCCBackupOperation.hpp"
 
 #include "mbedtls/base64.h"
 #include "mbedtls/ctr_drbg.h"
@@ -12,8 +11,6 @@
 
 #include "esp_err.h"
 #include "esp_heap_caps.h"
-#include "esp_timer.h"
-#include <new>
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "hal/usb_dwc_ll.h"
@@ -21,6 +18,7 @@
 
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -501,18 +499,6 @@ static constexpr size_t kOsTraceStartActivityBodySize = sizeof(kOsTraceStartActi
 // Service name + request theo libimobiledevice diagnostics_relay.c / pymobiledevice3 diagnostics.
 static constexpr bool kDiagnosticsRelayCapture = true;
 
-static constexpr char kLockdownStartBackupServiceXml[] =
-    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
-    "<plist version=\"1.0\"><dict>"
-    "<key>Request</key><string>StartService</string>"
-    "<key>Service</key><string>com.apple.mobilebackup2</string>"
-    "</dict></plist>";
-
-static uint64_t mdmNowMs()
-{
-    return static_cast<uint64_t>(esp_timer_get_time() / 1000);
-}
-
 static constexpr char kLockdownStartDiagnosticsServiceXml[] =
     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
     "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
@@ -678,6 +664,34 @@ static constexpr char kLockdownGetValueKeyXmlFormat[] =
     "<dict>\n"
     "<key>Request</key>\n"
     "<string>GetValue</string>\n"
+    "<key>Key</key>\n"
+    "<string>%s</string>\n"
+    "</dict>\n"
+    "</plist>";
+
+// Dung lượng ổ cứng: hỏi TỪNG khóa riêng trong domain com.apple.disk_usage (Domain + Key).
+// KHÔNG hỏi nguyên domain (GetValue Domain không Key) vì iOS mới trả cây dữ liệu ~75KB làm tràn
+// buffer TLS/lockdown và hỏng phiên. Mỗi khóa đơn trả 1 integer nhỏ.
+// Khảo sát iPhone16,2 iOS 27: "Còn trống" của Settings (tính purgeable) KHÔNG đọc byte-chính-xác qua
+// USB. Thay vào đó hiển thị "đã dùng" = TotalDataCapacity - AmountDataAvailable (≈ khớp "Đã dùng" của
+// Settings vì cùng tính purgeable là đã dùng). Tổng = TotalDiskCapacity.
+static constexpr const char *kDiskUsageKeys[] = {
+    "TotalDiskCapacity",    // index 0 -> _disk_total (tổng, vd 256GB)
+    "TotalDataCapacity",    // index 1 -> _disk_datacap (vùng dữ liệu)
+    "AmountDataAvailable",  // index 2 -> _disk_free (trống chắc chắn, loại purgeable)
+};
+static constexpr size_t kDiskUsageKeyCount =
+    sizeof(kDiskUsageKeys) / sizeof(kDiskUsageKeys[0]);
+
+static constexpr char kLockdownGetValueDiskKeyXmlFormat[] =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+    "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+    "<plist version=\"1.0\">\n"
+    "<dict>\n"
+    "<key>Request</key>\n"
+    "<string>GetValue</string>\n"
+    "<key>Domain</key>\n"
+    "<string>com.apple.disk_usage</string>\n"
     "<key>Key</key>\n"
     "<string>%s</string>\n"
     "</dict>\n"
@@ -1119,8 +1133,6 @@ struct HCCUSBTransport::ServiceTlsContext {
     bool closed;
 };
 
-#include "HCCMdmProbe.inc"
-
 bool HCCUSBTransport::start(usb_device_handle_t device, uint8_t out_endpoint, uint8_t in_endpoint, uint16_t in_mps)
 {
     if (device == nullptr || out_endpoint == 0 || in_endpoint == 0 || in_mps == 0 || hasPendingTransfers()) {
@@ -1161,6 +1173,11 @@ bool HCCUSBTransport::start(usb_device_handle_t device, uint8_t out_endpoint, ui
     for (auto &value : _session_info) value[0] = '\0';
     _session_info_index = 0;
     _device_info_ready = false;
+    _querying_disk = false;
+    _disk_index = 0;
+    _disk_total = -1;
+    _disk_datacap = -1;
+    _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
     _enter_recovery_requested = false;
@@ -1196,9 +1213,6 @@ bool HCCUSBTransport::start(usb_device_handle_t device, uint8_t out_endpoint, ui
     _pair_success_epoch = 0;
     clearStartSessionConnectionState(false);
     resetServiceTcpContext();
-    _mdm_selected = _mdm_state.load() == MdmState::Armed;
-    _mdm_state.store(_mdm_selected ? MdmState::Opening : MdmState::Idle);
-    _mdm_open_started_ms = 0;
     _rx_stream_length = 0;
     _lockdown_rx_stream_length = 0;
     mbedtls_platform_zeroize(_device_public_key.data(), _device_public_key.size());
@@ -1316,21 +1330,8 @@ bool HCCUSBTransport::submitPendingSetup()
 
 bool HCCUSBTransport::submitPendingTcp()
 {
-    // Check active capture deadlines before an in-flight TX or failed transport
-    // can skip protocol polling. This is owner-task-only and performs no TLS I/O.
-    pollMdmBackupWatchdog();
-    if (_mdm_selected && mdmPollingPending() && _state == State::Failed) _mdm_state.store(MdmState::Failed);
     if (_stopping || _state == State::Failed || _tx_in_flight) {
         return true;
-    }
-    if (_mdm_selected && (_mdm_state.load() == MdmState::Opening || _mdm_state.load() == MdmState::Negotiating) && _mdm_open_started_ms != 0 &&
-        mdmNowMs() - _mdm_open_started_ms >= 30000) {
-        _mdm_state.store(MdmState::Failed);
-        printf("[HCC MDM] opening/negotiation deadline expired; reconnect to retry\n");
-    }
-    if (_mdm_selected && _mdm_open_started_ms != 0 && _mdm_state.load() == MdmState::Opening &&
-        (_tcp_state == TcpState::Failed || _tls_state == TlsState::Failed)) {
-        _mdm_state.store(MdmState::Failed);
     }
 
     if (_session_reconnect_pending) {
@@ -1380,16 +1381,10 @@ bool HCCUSBTransport::submitPendingTcp()
     if (_service_tls_prepare_requested || _service_tls != nullptr) {
         if (!processServiceTls()) {
             printf("[HCC SERVICE TLS] failed - closing service TLS\n");
-            if (_mdm_backup_requested.load()) finishMdmBackup(false);
             releaseServiceTls();
-            if (_mdm_selected) _mdm_state.store(MdmState::Failed);
             _ostrace_active = false;
             _service_tcp.state = TcpState::Failed;
         }
-        if (_tx_in_flight) return true;
-    }
-    if (_mdm_service_active && _service_tcp.state == TcpState::Connected && !_notification_service_ssl) {
-        if (!pollMdmProbe()) _mdm_state.store(MdmState::Failed);
         if (_tx_in_flight) return true;
     }
     if (_ostrace_start_requested) {
@@ -1556,8 +1551,6 @@ uint16_t HCCUSBTransport::allocateServiceSourcePort()
 
 void HCCUSBTransport::resetServiceTcpContext()
 {
-    releaseMdmProbe();
-    _mdm_service_active = false;
     releaseServiceTls();
     _service_tcp = ServiceTcpContext{};
     _notification_tcp_after_ack = false;
@@ -2609,15 +2602,21 @@ void HCCUSBTransport::queueNextTlsLockdownRequest()
             kTlsLockdownCapacity - sizeof(uint32_t),
             kLockdownGetValueKeyXmlFormat, kSessionInfoKeys[_session_info_index]);
         body_length = static_cast<size_t>(written);
+        _querying_disk = false;
+        _tls->app_state = TlsContext::AppState::InfoWrite;
+    } else if (_disk_index < kDiskUsageKeyCount) {
+        // Hỏi từng khóa disk_usage (Domain + Key) -> mỗi response 1 integer nhỏ, không tràn buffer.
+        const int written = snprintf(
+            reinterpret_cast<char *>(_tls->lockdown_tx + sizeof(uint32_t)),
+            kTlsLockdownCapacity - sizeof(uint32_t),
+            kLockdownGetValueDiskKeyXmlFormat, kDiskUsageKeys[_disk_index]);
+        body_length = static_cast<size_t>(written);
+        _querying_disk = true;
         _tls->app_state = TlsContext::AppState::InfoWrite;
     } else {
         _device_info_ready = true;
         const char *xml;
-        if (_mdm_selected) {
-            xml = kLockdownStartBackupServiceXml;
-            body_length = sizeof(kLockdownStartBackupServiceXml) - 1;
-            if (_mdm_open_started_ms == 0) _mdm_open_started_ms = mdmNowMs();
-        } else if (kDiagnosticsRelayCapture) {
+        if (kDiagnosticsRelayCapture) {
             xml = kLockdownStartDiagnosticsServiceXml;
             body_length = kLockdownStartDiagnosticsServiceBodySize;
         } else if (kOsTraceExperiment) {
@@ -2639,11 +2638,45 @@ void HCCUSBTransport::markTlsLockdownRequestSent()
 {
     if (_tls->app_state == TlsContext::AppState::InfoWrite) {
         _tls->app_state = TlsContext::AppState::InfoRead;
-        printf("[HCC TLS] encrypted GetValue %s sent\n", kSessionInfoKeys[_session_info_index]);
+        printf("[HCC TLS] encrypted GetValue %s sent\n",
+               _querying_disk ? kDiskUsageKeys[_disk_index] : kSessionInfoKeys[_session_info_index]);
     } else {
         _tls->app_state = TlsContext::AppState::StartServiceRead;
         printf("[HCC TLS] encrypted StartService request sent\n");
     }
+}
+
+// Đọc số nguyên 64-bit ngay sau <key>KEY</key> trong chuỗi XML (null-terminated). -1 nếu không có.
+static long long diskInt64AfterKey(const char *xml, const char *key)
+{
+    char k[64];
+    snprintf(k, sizeof(k), "<key>%s</key>", key);
+    const char *p = strstr(xml, k);
+    if (p == nullptr) return -1;
+    const char *i = strstr(p, "<integer>");
+    if (i == nullptr) return -1;
+    return strtoll(i + 9, nullptr, 10);
+}
+
+// Parse 1 response GetValue disk_usage (Domain+Key): <key>Value</key><integer>...</integer>.
+// Lưu theo _disk_index (0=tổng, 1=trống) rồi tăng index. Response Error -> để -1.
+void HCCUSBTransport::handleDiskUsageResponse(const uint8_t *body, size_t length)
+{
+    static char buf[1024];
+    const size_t n = length < sizeof(buf) - 1 ? length : sizeof(buf) - 1;
+    memcpy(buf, body, n);
+    buf[n] = '\0';
+    const long long v = diskInt64AfterKey(buf, "Value");
+    const char *key = (_disk_index < kDiskUsageKeyCount) ? kDiskUsageKeys[_disk_index] : "?";
+    if (_disk_index == 0) {
+        _disk_total = v;
+    } else if (_disk_index == 1) {
+        _disk_datacap = v;
+    } else if (_disk_index == 2) {
+        _disk_free = v;
+    }
+    printf("[HCC INFO] disk %s = %lld (byte)\n", key, v);
+    ++_disk_index;
 }
 
 void HCCUSBTransport::handleSessionInfoResponse(const uint8_t *body, size_t length)
@@ -2808,7 +2841,12 @@ bool HCCUSBTransport::processTlsApplication()
         if (_tls->lockdown_rx_length < frame_length) continue;
         const uint8_t *body = _tls->lockdown_rx + sizeof(uint32_t);
         if (_tls->app_state == TlsContext::AppState::InfoRead) {
-            handleSessionInfoResponse(body, body_length);
+            if (_querying_disk) {
+                handleDiskUsageResponse(body, body_length);
+                _querying_disk = false;
+            } else {
+                handleSessionInfoResponse(body, body_length);
+            }
             _tls->lockdown_rx_length = 0;
             queueNextTlsLockdownRequest();
             // Write the next request now so the USB task never idles with nothing submitted.
@@ -2871,11 +2909,10 @@ bool HCCUSBTransport::processTlsApplication()
         _notification_service_generation = _session_generation;
         _notification_service_epoch = _primary_connection_epoch;
         resetServiceTcpContext();
-        _mdm_service_active = _mdm_selected;
         _service_tcp.destination_port = port;
         _service_tcp.generation = _session_generation;
         // An SSL service is connected too when TCP #2 TLS can carry it (os_trace experiment).
-        if (!ssl || _mdm_selected || kOsTraceExperiment || kDiagnosticsRelayCapture) {
+        if (!ssl || kOsTraceExperiment || kDiagnosticsRelayCapture) {
             _service_tcp.syn_requested = true;
         } else {
             _service_tcp.state = TcpState::Failed;
@@ -2931,6 +2968,11 @@ bool HCCUSBTransport::processTlsDeferred()
         _tls_state = TlsState::TlsEstablished;
         _tls->lockdown_rx_length = 0;
         _session_info_index = 0;
+        _querying_disk = false;
+        _disk_index = 0;
+        _disk_total = -1;
+        _disk_datacap = -1;
+        _disk_free = -1;
         queueNextTlsLockdownRequest();
         logTlsMemory("HANDSHAKE-PASS");
         printf("[HCC TLS] HANDSHAKE PASS\n");
@@ -3333,9 +3375,6 @@ void HCCUSBTransport::stopForDeviceGone()
     _repair_attempted = false;
     clearStartSessionConnectionState(false);
     resetServiceTcpContext();
-    if (_mdm_selected && _mdm_state.load() != MdmState::Armed) _mdm_state.store(MdmState::Idle);
-    _mdm_selected = false;
-    _mdm_open_started_ms = 0;
     destroyPairState();
     mbedtls_platform_zeroize(_wifi_address.data(), _wifi_address.size());
     _product_version[0] = '\0';
@@ -3343,6 +3382,11 @@ void HCCUSBTransport::stopForDeviceGone()
     for (auto &value : _session_info) value[0] = '\0';
     _session_info_index = 0;
     _device_info_ready = false;
+    _querying_disk = false;
+    _disk_index = 0;
+    _disk_total = -1;
+    _disk_datacap = -1;
+    _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
     _enter_recovery_requested = false;
@@ -3395,9 +3439,6 @@ void HCCUSBTransport::stopForShutdown()
     _repair_attempted = false;
     clearStartSessionConnectionState(false);
     resetServiceTcpContext();
-    if (_mdm_selected && _mdm_state.load() != MdmState::Armed) _mdm_state.store(MdmState::Idle);
-    _mdm_selected = false;
-    _mdm_open_started_ms = 0;
     destroyPairState();
     mbedtls_platform_zeroize(_wifi_address.data(), _wifi_address.size());
     _product_version[0] = '\0';
@@ -3405,6 +3446,11 @@ void HCCUSBTransport::stopForShutdown()
     for (auto &value : _session_info) value[0] = '\0';
     _session_info_index = 0;
     _device_info_ready = false;
+    _querying_disk = false;
+    _disk_index = 0;
+    _disk_total = -1;
+    _disk_datacap = -1;
+    _disk_free = -1;
     releaseOsTrace();
     _service_retry_pending = false;
     _enter_recovery_requested = false;
@@ -3780,16 +3826,6 @@ bool HCCUSBTransport::handleInboundServiceTcp(uint32_t seq, uint32_t ack,
                                               const uint8_t *payload,
                                               size_t payload_length)
 {
-    if (_mdm_service_active && (flags & 0x05)) {
-        if (_mdm_backup_requested.load()) finishMdmBackup(false);
-        const auto state = _mdm_state.load();
-        const bool truncated = _mdm_probe != nullptr && _mdm_probe->link.control_frame_pending();
-        _mdm_state.store(!(flags & 0x04) && !truncated && (state == MdmState::Ready || state == MdmState::Disconnected)
-                         ? MdmState::Disconnected : MdmState::Failed);
-        _service_tcp.state = TcpState::Failed;
-        printf("[HCC MDM] peer closed service TCP\n");
-        return true;
-    }
     if (flags & 0x04) {
         _service_tcp.state = TcpState::Failed;
         _service_tcp.syn_requested = false;
@@ -3819,12 +3855,10 @@ bool HCCUSBTransport::handleInboundServiceTcp(uint32_t seq, uint32_t ack,
 
     if (seq == _service_tcp.ack_seq) {
         const bool appended = _service_tls != nullptr ? appendServiceTlsRx(payload, payload_length)
-                              : _mdm_service_active ? appendMdmPlaintext(payload, payload_length)
                               : (_ostrace_active && _diag_capture) ? appendDiagRx(payload, payload_length)
                               : _ostrace_active       ? appendOsTraceRx(payload, payload_length)
                                                       : appendNotificationRx(payload, payload_length);
         if (!appended) {
-            if (_mdm_backup_requested.load()) finishMdmBackup(false);
             _service_tcp.state = TcpState::Failed;
             return false;
         }
@@ -3960,14 +3994,30 @@ void HCCUSBTransport::onServiceTlsCiphertextSent(size_t length)
     }
 }
 
-#include "HCCServiceTlsRx.inc"
+bool HCCUSBTransport::appendServiceTlsRx(const uint8_t *data, size_t length)
+{
+    ServiceTlsContext *tls = _service_tls;
+    if (tls == nullptr || data == nullptr || length > ServiceTlsContext::kRxCapacity - tls->rx_length) {
+        printf("[HCC SERVICE TLS] RX ciphertext overflow len=%u buffered=%u\n",
+               static_cast<unsigned>(length), static_cast<unsigned>(tls != nullptr ? tls->rx_length : 0));
+        return false;
+    }
+    const size_t tail = (tls->rx_head + tls->rx_length) % ServiceTlsContext::kRxCapacity;
+    const size_t first = length < (ServiceTlsContext::kRxCapacity - tail)
+                             ? length : (ServiceTlsContext::kRxCapacity - tail);
+    memcpy(tls->rx_fifo + tail, data, first);
+    if (length > first) memcpy(tls->rx_fifo, data + first, length - first);
+    tls->rx_length += length;
+    tls->handshake_step_requested = true;
+    // Decrypt right away once established so the ciphertext ring never fills while the task
+    // is still inside handle_events; any ciphertext mbedTLS stages is sent by processServiceTls.
+    return drainServiceTls();
+}
 
 bool HCCUSBTransport::drainServiceTls()
 {
     ServiceTlsContext *tls = _service_tls;
     if (tls == nullptr || !tls->established || tls->closed) return true;
-    // BackupLink must own ssl_read, preserving its buffer across WANT retries.
-    if (_mdm_service_active) return true;
     while (true) {
         const int ret = mbedtls_ssl_read(&tls->ssl, tls->plain, sizeof(tls->plain));
         if (ret > 0) {
@@ -4012,7 +4062,6 @@ bool HCCUSBTransport::processServiceTls()
             tls->established = true;
             logTlsMemory("SERVICE-HANDSHAKE-PASS");
             printf("[HCC SERVICE TLS] HANDSHAKE PASS suite=%s\n", mbedtls_ssl_get_ciphersuite(&tls->ssl));
-            if (_mdm_service_active) return beginMdmProbe();
             if (kOsTraceExperiment || kDiagnosticsRelayCapture) _ostrace_start_requested = true;
             return drainServiceTls();
         }
@@ -4022,11 +4071,6 @@ bool HCCUSBTransport::processServiceTls()
     }
 
     if (tls->closed) return true;
-    if (_mdm_service_active) {
-        if (!pollMdmProbe()) return false;
-        if (tls->tx_offset < tls->tx_length) return sendServiceTlsCiphertext();
-        return true;
-    }
     if (tls->app_tx_offset < tls->app_tx_length) {
         const int ret = mbedtls_ssl_write(&tls->ssl, tls->app_tx + tls->app_tx_offset,
                                           tls->app_tx_length - tls->app_tx_offset);
@@ -4120,43 +4164,88 @@ static bool plistValueAfterKey(const char *xml, const char *key, char *out, size
     return false;  // khóa Invalid -> không có thẻ giá trị theo sau
 }
 
-// Trích serial pin: node AppleSmartBattery có <key>MfgData</key><data>base64</data> chứa chuỗi ASCII
-// (vd "F8Y003541M1K6871..."). Giải base64, lấy ký tự in được, cắt rác đuôi.
-static void extractBatterySerial(const char *buf, char *out, size_t cap)
+// Giải base64 đã gom trong _bserial_b64 (từ <data> của MfgData) -> _batt_serial (chỉ chữ/số).
+void HCCUSBTransport::decodeMfgBase64()
 {
-    out[0] = '\0';
-    const char *p = strstr(buf, "<key>MfgData</key>");
-    if (p == nullptr) return;
-    p = strstr(p, "<data>");
-    if (p == nullptr) return;
-    p += 6;
-    const char *e = strstr(p, "</data>");
-    if (e == nullptr) return;
-    char b64[128];
-    size_t n = 0;
-    for (const char *q = p; q < e && n < sizeof(b64) - 1; ++q) {
-        const char c = *q;
-        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-            c == '+' || c == '/' || c == '=') {
-            b64[n++] = c;
-        }
-    }
-    b64[n] = '\0';
-    unsigned char raw[96];
+    if (_batt_serial[0] != '\0' || _bserial_b64len == 0) return;
+    _bserial_b64[_bserial_b64len] = '\0';
+    unsigned char raw[128];
     size_t olen = 0;
     if (mbedtls_base64_decode(raw, sizeof(raw), &olen,
-                              reinterpret_cast<const unsigned char *>(b64), n) != 0) {
+                              reinterpret_cast<const unsigned char *>(_bserial_b64),
+                              _bserial_b64len) != 0) {
         return;
     }
-    // Chỉ giữ chữ/số (bỏ byte nhị phân/dấu lẫn trong blob) -> chuỗi serial sạch để đối chiếu.
     size_t m = 0;
-    for (size_t i = 0; i < olen && m < cap - 1; ++i) {
+    for (size_t i = 0; i < olen && m < sizeof(_batt_serial) - 1; ++i) {
         const unsigned char c = raw[i];
         if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-            out[m++] = static_cast<char>(c);
+            _batt_serial[m++] = static_cast<char>(c);
         }
     }
-    out[m] = '\0';
+    _batt_serial[m] = '\0';
+    if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(MfgData)=%s\n", _batt_serial);
+}
+
+// Quét serial pin theo TỪNG DÒNG của node AppleSmartBattery (toàn frame, không giới hạn 8KB đầu).
+// Node in đẹp: mỗi <key>/giá trị một dòng; base64 của MfgData trải nhiều dòng giữa <data>..</data>.
+void HCCUSBTransport::captureBatterySerialLine(const char *line)
+{
+    if (_batt_serial[0] != '\0') return;  // đã có serial -> thôi
+    while (*line == '\t' || *line == ' ') ++line;
+    if (_bserial_state == 3) {  // đang gom base64 của MfgData
+        if (strchr(line, '<') != nullptr) {  // gặp </data> (hoặc tag khác) -> kết thúc & giải mã
+            decodeMfgBase64();
+            _bserial_state = 0;
+        } else {
+            for (const char *p = line; *p != '\0'; ++p) {
+                const char c = *p;
+                const bool b64 = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                                 (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=';
+                if (b64 && _bserial_b64len < sizeof(_bserial_b64) - 1) {
+                    _bserial_b64[_bserial_b64len++] = c;
+                }
+            }
+        }
+        return;
+    }
+    if (_bserial_state == 2) {  // vừa thấy key MfgData, chờ <data>
+        if (strstr(line, "<data>") != nullptr) {
+            _bserial_state = 3;
+            _bserial_b64len = 0;
+        } else {
+            _bserial_state = 0;
+        }
+        return;
+    }
+    if (_bserial_state == 1) {  // vừa thấy key Serial, chờ <string>value</string> (serial sạch)
+        const char *s = strstr(line, "<string>");
+        if (s != nullptr) {
+            s += 8;
+            const char *e = strstr(s, "</string>");
+            if (e != nullptr) {
+                size_t m = 0;
+                for (const char *p = s; p < e && m < sizeof(_batt_serial) - 1; ++p) {
+                    const char c = *p;
+                    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+                        _batt_serial[m++] = c;
+                    }
+                }
+                _batt_serial[m] = '\0';
+                if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(key)=%s\n", _batt_serial);
+            }
+        }
+        _bserial_state = 0;
+        return;
+    }
+    // state 0: tìm khóa serial. "</key>" đảm bảo khớp đúng khóa (BatterySerialNumber != Serial).
+    if (strstr(line, "<key>BatterySerialNumber</key>") != nullptr ||
+        strstr(line, "<key>Serial</key>") != nullptr) {
+        _bserial_state = 1;
+    } else if (strstr(line, "<key>MfgData</key>") != nullptr) {
+        _bserial_state = 2;
+        _bserial_b64len = 0;
+    }
 }
 
 // Parse response MobileGestalt: với mỗi khóa ứng viên, trích giá trị và gom vào _mg_report + serial.
@@ -4229,12 +4318,10 @@ void HCCUSBTransport::finishDiagFrameHead()
         printf("[HCC DIAG] battery: cycle=%d design=%d fcc=%d\n",
                static_cast<int>(_batt_cycle), static_cast<int>(_batt_design),
                static_cast<int>(_batt_fcc));
-        // Serial pin từ MfgData (node AppleSmartBattery). Ngày sản xuất không có dạng ngày đọc được
-        // (ManufactureDate là mã, không phải epoch) nên không hiển thị.
-        if (battery_mode) {
-            extractBatterySerial(buf, _batt_serial, sizeof(_batt_serial));
-            if (_batt_serial[0] != '\0') printf("[HCC BATT] serial(MfgData)=%s\n", _batt_serial);
-        }
+        // Serial pin được quét theo dòng trong appendDiagRx (captureBatterySerialLine), không phụ 8KB.
+        // Ngày sản xuất / ngày dùng đầu: KHẢO SÁT xác nhận không lấy được — pin định dạng gauge đầy đủ
+        // có ManufactureDate nhưng là mã (giải ra năm vô lý), DateOfFirstUse=0; pin định dạng rút gọn
+        // không có các trường này. Chỉ còn Boot/FullPathUpdated là thời điểm ghi gần nhất (vô nghĩa).
     }
     // Response MobileGestalt chứa "MobileGestalt" + các khóa đã hỏi -> dò giá trị camera/Face ID.
     if (kDiagRequest == DIAG_MGESTALT && strstr(buf, "MobileGestalt") != nullptr) {
@@ -4316,6 +4403,7 @@ bool HCCUSBTransport::appendDiagRx(const uint8_t *data, size_t length)
                 if (_diag_line_len > 0) {
                     _diag_line[_diag_line_len] = '\0';
                     scanDiagLine(_diag_line);
+                    if (kDiagRequest == DIAG_BATTERY) captureBatterySerialLine(_diag_line);
                     _diag_line_len = 0;
                 }
             } else if (_diag_line_len < sizeof(_diag_line) - 1) {
@@ -4349,6 +4437,8 @@ void HCCUSBTransport::releaseOsTrace()
     _batt_design = -1;
     _batt_fcc = -1;
     _batt_serial[0] = '\0';
+    _bserial_state = 0;
+    _bserial_b64len = 0;
     _mg_keys_found = 0;
     _mg_report[0] = '\0';
     releaseServiceTls();
@@ -5579,8 +5669,6 @@ const char *HCCUSBTransport::txKindName(TxKind tx_kind)
         return "OSTRACE_START";
     case TxKind::ServiceTlsCiphertext:
         return "SERVICE_TLS_CIPHERTEXT";
-    case TxKind::BackupPlaintext:
-        return "BACKUP_PLAINTEXT";
     default:
         return "UNKNOWN";
     }
@@ -5713,7 +5801,6 @@ void HCCUSBTransport::onTxComplete(usb_transfer_t *transfer)
            transfer->status);
 
     if (!tx_completed) {
-        if (transport->_mdm_backup_requested.load()) transport->finishMdmBackup(false);
         if (tx_kind == TxKind::TlsCiphertext) {
             transport->clearStartSessionConnectionState(true);
             transport->_tls_state = TlsState::Failed;
@@ -5898,12 +5985,6 @@ void HCCUSBTransport::onTxComplete(usb_transfer_t *transfer)
                 if (transport->_pair_trust_state == PairTrustState::NotificationServiceReady) {
                     transport->_primary_trust_fin_requested = true;
                     printf("[HCC NOTIFY] TCP #2 connected; primary close pending\n");
-                } else if (transport->_mdm_service_active) {
-                    if (transport->_notification_service_ssl) {
-                        transport->_service_tls_prepare_requested = true;
-                    } else if (!transport->beginMdmProbe()) {
-                        transport->_mdm_state.store(MdmState::Failed);
-                    }
                 } else if (kOsTraceExperiment) {
                     // SSL services handshake on TCP #2 first; StartActivity follows the handshake.
                     if (transport->_notification_service_ssl) {
@@ -5931,10 +6012,6 @@ void HCCUSBTransport::onTxComplete(usb_transfer_t *transfer)
                                               ? static_cast<size_t>(actual_num_bytes) - kTcpMuxPacketSize : 0;
             transport->_service_tcp.tx_seq += static_cast<uint32_t>(payload_length);
             printf("[HCC OSTRACE] StartActivity sent bytes=%u\n", static_cast<unsigned>(payload_length));
-        } else if (tx_kind == TxKind::BackupPlaintext) {
-            const size_t payload_length = actual_num_bytes >= static_cast<int>(kTcpMuxPacketSize)
-                ? static_cast<size_t>(actual_num_bytes) - kTcpMuxPacketSize : 0;
-            transport->_service_tcp.tx_seq += static_cast<uint32_t>(payload_length);
         } else if (tx_kind == TxKind::ServiceTlsCiphertext) {
             const size_t payload_length = actual_num_bytes >= static_cast<int>(kTcpMuxPacketSize)
                                               ? static_cast<size_t>(actual_num_bytes) - kTcpMuxPacketSize : 0;

@@ -1,5 +1,6 @@
 #include "HCCI2CScopeView.hpp"
 
+#include "HCCI2CAnalyze.hpp"
 #include "HCCLayout.hpp"
 
 #include <math.h>
@@ -45,6 +46,7 @@ struct View {
     lv_obj_t *panel = nullptr;    // khung cuộn ngang
     lv_obj_t *content = nullptr;  // nội dung rộng theo thu phóng
     lv_obj_t *info = nullptr;
+    lv_obj_t *stats = nullptr;  // đếm R/W/NACK theo địa chỉ (phân tích gói I2C)
     lv_obj_t *status = nullptr;
     lv_timer_t *timer = nullptr;
     HCCI2CScope::BusGetter get_bus = nullptr;
@@ -364,6 +366,51 @@ void startCapture(void)
     }
 }
 
+// Tên tham chiếu theo tài liệu (minh hoạ, KHÔNG khẳng định mọi main đều vậy).
+const char *i2cRefName(uint8_t addr)
+{
+    switch (addr) {
+    case 0x50:
+        return "EEPROM";
+    case 0x51:
+        return "PMIC";
+    case 0x52:
+        return "PMK";
+    case 0x53:
+        return "SDR";
+    default:
+        return "";
+    }
+}
+
+// Gom gói + đếm R/W/NACK theo địa chỉ, hiện ra label stats. Chỉ là BẰNG CHỨNG hành vi, không kết luận hỏng.
+void updateStats(void)
+{
+    if (v.stats == nullptr) {
+        return;
+    }
+    const std::vector<HCCI2CAnalyze::Phase> ph = HCCI2CAnalyze::parse(v.ev);
+    const std::vector<HCCI2CAnalyze::AddrStat> st = HCCI2CAnalyze::stats(ph);
+    char b[512];
+    int n = snprintf(b, sizeof(b), "Giao dịch: %d  |  Theo địa chỉ (R/W):  ", (int)ph.size());
+    for (const HCCI2CAnalyze::AddrStat &a : st) {
+        if (n > (int)sizeof(b) - 48) {
+            break;
+        }
+        const char *name = i2cRefName(a.addr);
+        n += snprintf(b + n, sizeof(b) - n, "0x%02X%s%s R:%u/W:%u", a.addr, name[0] ? " " : "", name,
+                      a.reads, a.writes);
+        if (a.addr_nacks || a.data_nacks) {
+            n += snprintf(b + n, sizeof(b) - n, " NACK:%u", a.addr_nacks + a.data_nacks);
+        }
+        n += snprintf(b + n, sizeof(b) - n, "    ");
+    }
+    if (st.empty()) {
+        snprintf(b, sizeof(b), "Chưa gom được giao dịch (chưa có START/địa chỉ hợp lệ).");
+    }
+    lv_label_set_text(v.stats, b);
+}
+
 void applyResult(void)
 {
     const HCCI2CScope::Capture &c = HCCI2CScope::result();
@@ -383,6 +430,7 @@ void applyResult(void)
     snprintf(info + n, sizeof(info) - n, "   |   %g µs/mẫu, %d mẫu = %.2f ms", v.period_us, (int)v.s.size(),
              v.s.size() * v.period_us / 1000.0f);
     lv_label_set_text(v.info, info);
+    updateStats();
     const bool ok = c.trigger >= 0;
     setStatus(ok ? "Xong" : "Không có sóng", ok ? C_OK : C_ORANGE);
     if (first || center < 0) {
@@ -610,6 +658,10 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user, HCCI2CScope:
     lv_obj_set_width(v.info, W - 56);
     lv_label_set_long_mode(v.info, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(v.info, 28, py + ph + 8);
+    v.stats = label(root, "", &lv_font_be_vietnam_16, C_TEXT);
+    lv_obj_set_width(v.stats, W - 56);
+    lv_label_set_long_mode(v.stats, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(v.stats, 28, py + ph + 8 + 26);
 
     // Hàng dưới.
     const int yb = H - 70;

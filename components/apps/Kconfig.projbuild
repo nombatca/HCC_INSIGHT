@@ -81,6 +81,24 @@ menu "HCC RFFE"
         help
             Bit-bang half period. 5 us gives about 100 kHz SCLK.
 
+    config HCC_RFFE_DIR_SCLK_GPIO
+        int "RFFE level-shifter DIR for SCLK (-1 = direct / none)"
+        default 4
+        range -1 54
+        help
+            GPIO driving the dual-mode level shifter DIR on the SCLK line (LVC1T45).
+            During SCAN the P4 is master so this is held high (A->B, drive to bus).
+            -1 if SCLK is wired directly (no level shifter DIR control).
+
+    config HCC_RFFE_DIR_SDATA_GPIO
+        int "RFFE level-shifter DIR for SDATA (-1 = direct / none)"
+        default 5
+        range -1 54
+        help
+            GPIO driving the dual-mode level shifter DIR on the SDATA line (LVC1T45).
+            Follows SDATA direction: high while the P4 sends the command, low while the
+            slave returns read data (bus park). -1 if wired directly.
+
 endmenu
 
 menu "HCC LOGIC ANALYZER"

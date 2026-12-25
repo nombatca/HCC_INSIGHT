@@ -1,5 +1,5 @@
 /*
- * Nguồn PARLIO RX (ESP32-P4): lấy mẫu liên tục 2 dây SCLK / SDATA bằng DMA vào bộ đệm vòng 16 x 4032 byte
+ * Nguồn PARLIO RX (ESP32-P4): lấy mẫu liên tục 2 dây SCLK / SDATA bằng DMA vào bộ đệm vòng 17 x 4032 byte
  * trong RAM nội. Chỉ nghe: PARLIO RX chỉ cấu hình chân vào, điện trở kéo trong chip bị tắt.
  *
  * Phát hiện mất dữ liệu: ISR đẩy từng chunk vào hàng đợi; hàng đợi đầy (giải mã không kịp) hoặc bộ giải mã tụt
@@ -23,8 +23,10 @@ namespace HCCSpmiSource {
 namespace {
 
 const char *TAG = "HCCSpmiParlio";
-constexpr size_t DESC_BYTES = 4032;  // bội 64, vừa một mô tả DMA
-constexpr size_t NDESC = 16;
+constexpr size_t DESC_BYTES = 4032;  // bội 64, vừa một mô tả DMA (<= 4095 giới hạn 1 mô tả)
+// NDESC=17 -> RING_BYTES = 68544 > eof_data_len (0xFFFF=65535): IDF mới yêu cầu buffer > eof_data_len
+// cho soft delimiter (partial_rx_en = thu vô hạn, EOF chỉ là mốc, không dừng).
+constexpr size_t NDESC = 17;
 constexpr size_t RING_BYTES = DESC_BYTES * NDESC;
 
 struct Chunk {
@@ -34,6 +36,28 @@ struct Chunk {
 
 QueueHandle_t s_queue;
 volatile uint32_t s_isr_overruns;
+// Bộ đệm DMA cấp MỘT LẦN rồi giữ lại (không giải phóng giữa các lần thu): tránh phân mảnh RAM nội khiến
+// lần sau không cấp nổi khối 66 KB liền mạch ("hết RAM nội cho bộ đệm DMA").
+uint8_t *s_ring = nullptr;
+
+// Cấp bộ đệm vòng nếu chưa có. Dùng chung cho reserveRing() (lúc khởi động) và run() (dự phòng).
+bool allocRing(void)
+{
+    if (s_ring == nullptr) {
+        s_ring = (uint8_t *)heap_caps_aligned_calloc(64, 1, RING_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    }
+    return s_ring != nullptr;
+}
+
+// SỬA TRIỆT ĐỂ lỗi "hết RAM nội cho bộ đệm DMA": đặt chỗ vòng DMA 66 KB NGAY KHI NẠP CHƯƠNG TRÌNH.
+// Constructor toàn cục chạy sau khi heap sẵn sàng nhưng TRƯỚC app_main (và trước khi màn hình/âm thanh/USB
+// cấp phát), nên RAM nội lúc này còn gần như trống hoàn toàn và liền mạch -> cấp khối 66 KB chắc chắn được.
+// Giữ vĩnh viễn (không bao giờ free) -> về sau bấm BẮT ĐẦU chỉ tái dùng, không phải tìm 66 KB liền trong heap
+// đã phân mảnh. Không gọi ESP_LOG ở đây vì hệ log có thể chưa sẵn lúc global ctor chạy.
+struct RingReserver {
+    RingReserver() { allocRing(); }
+};
+RingReserver s_ring_reserver;
 
 bool IRAM_ATTR onPartial(parlio_rx_unit_handle_t, const parlio_rx_event_data_t *e, void *)
 {
@@ -61,7 +85,8 @@ public:
                      "được cho SPMI tốc độ cao. Cần mạch chuyển mức MỘT CHIỀU (vd SN74AXC / LVC1T45, VCCA = VIO của main).");
             return false;
         }
-        if (p.sample_hz != 20000000 && p.sample_hz != 40000000 && p.sample_hz != 80000000) {
+        if (p.sample_hz != 5000000 && p.sample_hz != 10000000 && p.sample_hz != 20000000 &&
+            p.sample_hz != 40000000 && p.sample_hz != 80000000) {
             snprintf(why, n, "Tần số lấy mẫu không hỗ trợ");
             return false;
         }
@@ -87,7 +112,8 @@ public:
         bool ok = false;
         uint32_t seen_ov = 0;
         esp_err_t r = ESP_OK;
-        uint8_t *ring = (uint8_t *)heap_caps_aligned_calloc(64, 1, RING_BYTES, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+        allocRing();  // thường đã cấp sẵn lúc khởi động (reserveRing); đây là dự phòng.
+        uint8_t *ring = s_ring;
         if (ring == nullptr) {
             snprintf(err, es, "Hết RAM nội cho bộ đệm DMA (%u KB)", (unsigned)(RING_BYTES / 1024));
             goto out;
@@ -122,7 +148,9 @@ public:
             parlio_rx_soft_delimiter_config_t dc = {};
             dc.sample_edge = PARLIO_SAMPLE_EDGE_POS;
             dc.bit_pack_order = PARLIO_BIT_PACK_ORDER_LSB;
-            dc.eof_data_len = 0xFFFF;
+            // Bội của DESC_BYTES (và 64) + nhỏ hơn ring 1 descriptor: EOF luôn rơi đúng ranh giới
+            // descriptor -> không tạo mảnh DMA lẻ (tránh lỗi esp_cache_msync "not aligned 0x40").
+            dc.eof_data_len = DESC_BYTES * (NDESC - 1);  // 64512 = 0xFC00
             dc.timeout_ticks = 0;
             r = parlio_new_rx_soft_delimiter(&dc, &deli);
         }
@@ -176,7 +204,7 @@ public:
         if (unit) {
             parlio_del_rx_unit(unit);
         }
-        heap_caps_free(ring);
+        // Không giải phóng s_ring: giữ lại dùng cho lần thu sau (tránh phân mảnh RAM nội).
         // Trả chân về vào-thả nổi (không gpio_reset_pin: hàm đó bật kéo lên, sẽ kéo bus đang nối lên 3,3 V).
         for (int pin : {pin_clk, pin_dat}) {
             gpio_set_direction((gpio_num_t)pin, GPIO_MODE_INPUT);
@@ -196,6 +224,16 @@ ParlioSource s_parlio;
 Source *parlio()
 {
     return &s_parlio;
+}
+
+bool reserveRing(void)
+{
+    return allocRing();
+}
+
+size_t ringBytes(void)
+{
+    return RING_BYTES;
 }
 
 }  // namespace HCCSpmiSource

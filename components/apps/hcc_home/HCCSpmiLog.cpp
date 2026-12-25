@@ -26,9 +26,10 @@ using HCCSpmiDecode::Txn;
 namespace {
 
 const char *TAG = "HCCSpmiLog";
-constexpr size_t DESC_BYTES = 4032;              // bội 64, vừa một mô tả DMA
-constexpr size_t NDESC = 16;
-constexpr size_t RING_BYTES = DESC_BYTES * NDESC;  // ~63 KB RAM nội
+constexpr size_t DESC_BYTES = 4032;              // bội 64, vừa một mô tả DMA (<= 4095)
+// NDESC=17 -> RING_BYTES = 68544 > eof_data_len (0xFFFF): IDF mới yêu cầu buffer > eof_data_len.
+constexpr size_t NDESC = 17;
+constexpr size_t RING_BYTES = DESC_BYTES * NDESC;  // ~67 KB RAM nội
 constexpr uint32_t MAX_TXN = 150000;               // ~3,6 MB PSRAM
 
 struct Chunk {
@@ -205,7 +206,9 @@ void captureTask(void *)
         parlio_rx_soft_delimiter_config_t dc = {};
         dc.sample_edge = PARLIO_SAMPLE_EDGE_POS;
         dc.bit_pack_order = PARLIO_BIT_PACK_ORDER_LSB;
-        dc.eof_data_len = 0xFFFF;
+        // Bội của DESC_BYTES (và 64) + nhỏ hơn ring 1 descriptor: EOF rơi đúng ranh giới descriptor
+        // -> không tạo mảnh DMA lẻ (tránh lỗi esp_cache_msync "not aligned 0x40").
+        dc.eof_data_len = DESC_BYTES * (NDESC - 1);  // 64512 = 0xFC00
         dc.timeout_ticks = 0;
         r = parlio_new_rx_soft_delimiter(&dc, &deli);
     }

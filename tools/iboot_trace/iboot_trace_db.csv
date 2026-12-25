@@ -1,0 +1,123 @@
+board,iboot_build,trace_id,trace_value,binary_offset,function_address,module,source_file_guess,description_vi,evidence,confidence
+d94ap,mBoot-20457.62.1,505938abd6cebd8,,,,CPU_EARLY_BOOT,drivers/apple/spmi_common/spmi_common.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,8d3ff3cd3759614,,,,CPU_EARLY_BOOT,lib/rtbuddy/rtbuddy.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,b5255f381ca81f9,,,,PMIC_POWER,drivers/apple/smc/power.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,89994699affdef,,,,FIRMWARE_LOADING,lib/manifest_handoff/manifest_handoff.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,b1c4237c7bcbc28,,,,NAND_ANS,drivers/flash_nor/spi_flash.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,cf9b07b0b523013,,,,NAND_ANS,drivers/apple/asmi/asmi.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,78faf5021313e82,,,,CPU_EARLY_BOOT,lib/nvram/xnu_nvram/xnu_nvram.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,ee37000f60f2e6c,,,,CPU_EARLY_BOOT,lib/syscfg/format/syscfg_v2/syscfg_v2.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,e2846af5eb52553,,,,CPU_EARLY_BOOT,lib/env/env.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,29e183cf63ce738,,,,DISPLAY_DCP,drivers/display/summit/summit.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,d6ff466fdb426fd,,,,DISPLAY_DCP,lib/paint/paint.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,44792db82801d1,,,,USB,drivers/usb/usb_dfu.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,8d149238579162,,,,KERNEL_BOOT,apps/iBoot/upgrade.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,a1d0368c9207c1,,,,USB,drivers/usb/usb_controller.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,d321190e9bf4a4,,,,FIRMWARE_LOADING,lib/image/image.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,ea0f64a4253252,,,,USB,drivers/usb/usb.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,1146f7662f76128,,,,UNKNOWN,platform/t8012/init.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,11a12b6063c71bb,,,,NAND_ANS,drivers/apple/ans2/ans2.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,128ee05ea06efe3,,,,DISPLAY_DCP,drivers/apple/adbe/adbe.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,12fee2c9d9c358a,,,,UNKNOWN,lib/himem/himem.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,16fc6bd46eff0a3,,,,NAND_ANS,drivers/nvme/nvme_blockdev.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,19e9cf362ef77c2,,,,CPU_EARLY_BOOT,lib/nvram/nvram.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,1a618789140ad84,,,,FIRMWARE_LOADING,lib/rtbuddy/rtkit_firmware.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,1d48c592ce4f38c,,,,UNKNOWN,platform/generic/platform_dep.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,1fc16f09f731390,,,,CPU_EARLY_BOOT,lib/rtbuddy/endpoints/crashlog_decoder.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,27bc020f86aa6d9,,,,UNKNOWN,arch/arm64/timer.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,2d2fa2a9625c0de,,,,CPU_EARLY_BOOT,lib/rtbuddy/endpoints/syslog_ep.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,2fa51a84caa15d9,,,,UNKNOWN,lib/paniclog/paniclog.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,305e555c8e4b974,,,,DEVICETREE,lib/devicetree/devicetree.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,3118294eda38cde,,,,NAND_ANS,lib/fs/fs.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,32082f0991013e7,,,,CPU_EARLY_BOOT,lib/rtbuddy/endpoints/ioreporting_ep.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,337a834f05a86eb,,,,USB,drivers/usb/usb_core.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,34ad2e1b005dac6,,,,UNKNOWN,lib/nonce/nonce.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,383323a17a17bdd,,,,UNKNOWN,sys/hash.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,3974bfd3d441da3,,,,KERNEL_BOOT,apps/iBoot/main.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,3dbf4813d23669d,,,,USB,drivers/usb/usb_transfer.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,3dfcb770dc4184d,,,,UNKNOWN,lib/heap/heap.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,4017cc8f697059e,,,,CPU_EARLY_BOOT,sys/halt.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,45a054fc6ed9cb1,,,,DISPLAY_DCP,drivers/apple/adfe_v2/adfe_v2.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,4fbf8fe65e3b7c6,,,,PMIC_POWER,drivers/dialog/smc/power.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,5383366e236c433,,,,FIRMWARE_LOADING,drivers/apple/aes_v2/aes_v2.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,55765e86f67c884,,,,UNKNOWN,lib/sys/lock.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,563cf8446498b88,,,,UNKNOWN,lib/slice/slice.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,591cbeb7309de42,,,,CPU_EARLY_BOOT,platform/defaults/platform_get_default_gpio_cfg.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,5f1be8907cf85ae,,,,FIRMWARE_LOADING,lib/trustcache/trustcache.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,5fb389c880ed083,,,,USB,drivers/synopsys/usbotg/synopsys_otg.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,62039c63193986a,,,,FIRMWARE_LOADING,lib/sepfw/sepfirmware.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,622f0e2b53ba400,,,,NAND_ANS,lib/fs/apfs/apfs_io.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,6369a885c7def0d,,,,CPU_EARLY_BOOT,drivers/apple/aic_v1/aic_v1.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,6476b5993bf0843,,,,KERNEL_BOOT,sys/boot.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,6974d0e64a41c38,,,,DRAM,platform/t8012/dcs_v2/dcs_misc.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,6a6e5b077ed3d6f,,,,DEVICETREE,lib/devicetree/devicetree_load.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,6ce7fa4a7965371,,,,UNKNOWN,arch/arm64/handlers.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,7072b9b7898c01e,,,,UNKNOWN,lib/libc/printf_chk.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,7311b67eeb2cb49,,,,CPU_EARLY_BOOT,drivers/apple/sart/sart.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,75add4b21f7c211,,,,FIRMWARE_LOADING,drivers/aes/aes.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,788b0aeb594b95d,,,,NAND_ANS,lib/blockdev/subdev.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,7ab90c923dae682,,,,KERNEL_BOOT,apps/iBoot/boot.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,7f08e6b5656548f,,,,CPU_EARLY_BOOT,lib/rtbuddy/endpoints/management_ep.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,816e7cb5589f634,,,,NAND_ANS,lib/blockdev/mem_blockdev.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,83eeee7ebe28907,,,,UNKNOWN,lib/random/random.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,894d6ca0c83acd5,,,,FIRMWARE_LOADING,lib/macho/dt.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,8d1d6480abe33de,,,,CPU_EARLY_BOOT,lib/rtbuddy/endpoints/crashlog_ep.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,8f871f6069439d2,,,,UNKNOWN,drivers/apple/dockchannel/dockchannel_uart.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,9646deccc5a07df,,,,NAND_ANS,drivers/flash_nor/nor.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,9905b4edc794469,,,,NAND_ANS,lib/fs/apfs/apfs.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,9ab7ea948e501dd,,,,CPU_EARLY_BOOT,drivers/apple/mailbox/mailbox128/mailbox128.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,9d29bff3de2f1d0,,,,DRAM,platform/t8012/dcs_v2/dcs_calibration.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,9dd7a41e3b2bbad,,,,UNKNOWN,lib/handoff/handoff.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,a3215c29bd45c79,,,,UNKNOWN,drivers/samsung/uart/uart.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,a3a3143604d1cbe,,,,FIRMWARE_LOADING,lib/image/image4/image4_wrapper.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,a3ca66f2d546829,,,,UNKNOWN,drivers/apple/smc/smc.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,a60aa294185a059,,,,CPU_EARLY_BOOT,lib/syscfg/syscfg.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,a623ae368d5800d,,,,FIRMWARE_LOADING,drivers/apple/sep/sep_client.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,ad486fa393ec77a,,,,FIRMWARE_LOADING,lib/image/image4/image4_partial.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,b2ab4e1701ff796,,,,CPU_EARLY_BOOT,drivers/apple/gpio/gpio.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,b3206497b8a9782,,,,CPU_EARLY_BOOT,drivers/apple/reconfig/reconfig.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,b347e76762be1ba,,,,UNKNOWN,platform/generic/platform_indep.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,b3c68eb611ff63b,,,,UNKNOWN,drivers/apple/ccc/ccc.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,b4ebe6fdc23a646,,,,UNKNOWN,arch/arm64/mmu.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,bd8be62280578be,,,,UNKNOWN,sys/security.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,c3719295753c4d3,,,,UNKNOWN,sys/supervisor.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,c3bf8bce75d7900,,,,DISPLAY_DCP,drivers/synopsys/mipi/dsim.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,c8236b3a04ee390,,,,FIRMWARE_LOADING,lib/macho/macho.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,cb5568870038567,,,,UNKNOWN,arch/arm64/task.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,cbc0ab19870954d,,,,KERNEL_BOOT,apps/iBoot/firmware.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,cc41098f622d032,,,,CPU_EARLY_BOOT,drivers/apple/mapper/mapper.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,d3867c5c5ae3d8b,,,,UNKNOWN,sys/task.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,d50aa58e23f4d4e,,,,CPU_EARLY_BOOT,drivers/apple/a7iop/a7iop.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,d64e4ac4ef51039,,,,NAND_ANS,drivers/nvme/nvme.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,d712657af467eb2,,,,USB,drivers/usbphy/usbphy.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,dce7b01f6ef60a3,,,,FIRMWARE_LOADING,lib/macho/kernelcache.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,e07221ad418c9d8,,,,DISPLAY_DCP,drivers/apple/dither/dither.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,e4a1138e30a0d9b,,,,CPU_EARLY_BOOT,drivers/apple/mailbox/mailbox64/mailbox64.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,e51893b627f0e6e,,,,PMIC_POWER,lib/power/power.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,eaa42379f549cbe,,,,UNKNOWN,sys/debug.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,ec06a4d16c8adb1,,,,DRAM,drivers/apple/dcs_v2/dcs.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,eff478cd85e2305,,,,UNKNOWN,lib/libc/misc.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,f09613ac754f1b8,,,,NAND_ANS,lib/blockdev/blockdev.c,,RipperDoc table (Supported),MEDIUM
+d94ap,mBoot-20457.62.1,f44c5811d66eaf6,,,,UNKNOWN,lib/huffman/huffman.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,f4f3c0599de776b,,,,DRAM,platform/t8012/miu/miu.c,,RipperDoc table (Tentative),LOW
+d94ap,mBoot-20457.62.1,fa351f01526260a,,,,CPU_EARLY_BOOT,lib/mib/mib.c,,RipperDoc table (Probable),LOW
+d94ap,mBoot-20457.62.1,cf04bf97efcfb5e,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~55 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,d6d8d5372d7850a,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~39 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,970995cadb21431,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~26 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,956d543d057efe0,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~25 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,af714dbce4d39c3,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~30 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,6e26078e119d4f2,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~20 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,84495494ba4a5a5,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~21 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,382b60ab9c8d005,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~12 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,d8a4ba2885027aa,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,adc1ce7fe5a8e28,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,3d8efc6452c6cc3,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~24 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,9d3861cf3bd3cd0,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~12 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,7fbdabb2dfe44d2,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~12 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,eb354a5d02629f4,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~11 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,490dd6a1de0c147,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,78b649d8c2472a1,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,c8fcb951d0b2a99,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~7 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,3126e7152a6b845,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~5 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,b0296e4c19539a0,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~4 (chưa map)",UNKNOWN
+d94ap,mBoot-20457.62.1,3bdace14b1a9a68,,,,UNKNOWN,,,"Xuất hiện trong log d83ap+d94ap, tần suất ~4 (chưa map)",UNKNOWN

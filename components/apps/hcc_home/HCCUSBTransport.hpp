@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <atomic>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -11,7 +10,6 @@
 #include "mbedtls/x509_crt.h"
 #include "usb/usb_host.h"
 #include "HCCPairCredentials.hpp"
-#include "hcc_backup_link.hpp"
 
 class HCCUSBTransport {
 public:
@@ -99,6 +97,15 @@ public:
     // Serial pin (giải mã từ MfgData của node AppleSmartBattery). Rỗng nếu không đọc được.
     const char *batterySerial() const { return _batt_serial; }
 
+    // ---- Dung lượng ổ cứng (lockdown GetValue domain com.apple.disk_usage), byte. -1 nếu chưa có.
+    long long diskTotalBytes() const { return _disk_total; }
+    long long diskFreeBytes() const { return _disk_free; }
+    long long diskDataCapacityBytes() const { return _disk_datacap; }
+    // Đã dùng (≈ Settings) = vùng dữ liệu - trống chắc chắn (tính cả purgeable là đã dùng). -1 nếu thiếu.
+    long long diskUsedBytes() const {
+        return (_disk_datacap > 0 && _disk_free >= 0) ? (_disk_datacap - _disk_free) : -1;
+    }
+
     // ---- MobileGestalt (diagnostics_relay Request=MobileGestalt) ----
     // Báo cáo các khóa camera/Face ID/định danh mà device THỰC SỰ trả giá trị (mỗi dòng "KEY=VALUE").
     bool mobileGestaltAvailable() const { return _mg_keys_found > 0; }
@@ -113,25 +120,6 @@ public:
     // Arm sending EnterRecovery over the established session. Returns false if not ready.
     // The caller must unblock the USB client so the request is flushed.
     bool requestEnterRecovery();
-
-    // One-shot diagnostic mode for the NEXT USB connection. The current service
-    // owns TCP #2 until unplug; never replace it underneath an in-flight TLS call.
-    enum class MdmState { Idle, Armed, Opening, Negotiating, Ready, Disconnected, Failed };
-    bool requestMdmProbe();
-    MdmState mdmState() const { return _mdm_state.load(); }
-    const char *mdmStatusText() const;
-    bool mdmPollingPending() const;
-    // Prototype device->SD backup over the negotiated mobilebackup2 session.
-    // Separate experimental sample Restore requires an explicit serial-bound UI confirmation.
-    // Bounded by the coordinator's prototype caps (partial backup).
-    enum class MdmBackupState { none, running, done, failed };
-    bool requestMdmBackup();
-    bool requestMdmRestore(const char* confirmed_serial, bool sample17=false);
-    bool mdmRestoreMode() const {return _mdm_restore_mode.load();}
-    bool mdmRestoreSample17() const {return _mdm_restore_sample17.load();}
-    MdmBackupState mdmBackupState() const { return _mdm_backup_state.load(); }
-    uint32_t mdmBackupFiles() const { return _mdm_backup_files.load(); }
-    const char *mdmBackupStatusText();
 
 private:
     static constexpr size_t kRxMinimumBufferSize = 8192;
@@ -189,7 +177,6 @@ private:
         NotificationBody,
         OsTraceStart,
         ServiceTlsCiphertext,
-        BackupPlaintext,
     };
 
     enum class LockdownResponse {
@@ -257,10 +244,13 @@ private:
     void queueNextTlsLockdownRequest();
     void markTlsLockdownRequestSent();
     void handleSessionInfoResponse(const uint8_t *body, size_t length);
+    void handleDiskUsageResponse(const uint8_t *body, size_t length);  // parse disk_usage dict
     bool sendOsTraceStart();
     bool appendOsTraceRx(const uint8_t *data, size_t length);
     bool appendDiagRx(const uint8_t *data, size_t length);  // V2: dump RAW diagnostics_relay
     void finishDiagFrameHead();
+    void captureBatterySerialLine(const char *line);  // quét serial pin theo dòng (toàn frame)
+    void decodeMfgBase64();                            // giải base64 MfgData -> _batt_serial
     void parseMobileGestalt(const char *xml);  // dò khóa camera/Face ID trong response MG
     void handleOsTraceRecord(const uint8_t *record, size_t length);
     void releaseOsTrace();
@@ -272,16 +262,6 @@ private:
     bool appendServiceTlsRx(const uint8_t *data, size_t length);
     bool drainServiceTls();
     void releaseServiceTls();
-    bool beginMdmProbe();
-    bool pollMdmProbe();
-    bool pumpMdmServiceRx();
-    bool requestMdmOperation(bool restore, bool sample17=false);
-    void finishMdmBackup(bool success);
-    void pollMdmBackupWatchdog();
-    void releaseMdmProbe();
-    bool appendMdmPlaintext(const uint8_t *data, size_t length);
-    static hcc::backup::IoResult mdmRead(void *, uint8_t *, size_t);
-    static hcc::backup::IoResult mdmWrite(void *, const uint8_t *, size_t);
     static int serviceTlsBioSend(void *context, const unsigned char *buffer, size_t length);
     static int serviceTlsBioRecv(void *context, unsigned char *buffer, size_t length);
     bool appendTlsRx(const uint8_t *data, size_t length);
@@ -407,18 +387,6 @@ private:
     uint32_t _notification_service_epoch = 0;
     uint16_t _notification_service_port = 0;
     bool _notification_service_ssl = false;
-    struct MdmProbeContext;
-    MdmProbeContext *_mdm_probe = nullptr;
-    std::atomic<MdmState> _mdm_state{MdmState::Idle};
-    std::atomic<bool> _mdm_backup_requested{false};
-    std::atomic<bool> _mdm_restore_mode{false};
-    std::atomic<bool> _mdm_restore_sample17{false};
-    std::atomic<MdmBackupState> _mdm_backup_state{MdmBackupState::none};
-    std::atomic<uint32_t> _mdm_backup_files{0};
-    char _mdm_backup_text[96]{};
-    bool _mdm_selected = false; // USB task only; fixed for one connection.
-    bool _mdm_service_active = false; // Only the post-session mobilebackup2 socket.
-    uint64_t _mdm_open_started_ms = 0;
     bool _notification_tcp_after_ack = false;
     struct ServiceTcpContext {
         TcpState state = TcpState::Inactive;
@@ -477,7 +445,10 @@ private:
     int32_t _batt_cycle = -1;
     int32_t _batt_design = -1;
     int32_t _batt_fcc = -1;
-    char _batt_serial[48] = {0};   // serial pin giải mã từ MfgData (AppleSmartBattery)
+    char _batt_serial[48] = {0};   // serial pin (BatterySerialNumber/Serial/MfgData) - quét theo dòng
+    uint8_t _bserial_state = 0;     // máy trạng thái quét serial: 0 idle,1 chờ <string>,2 chờ <data>,3 gom base64
+    uint16_t _bserial_b64len = 0;
+    char _bserial_b64[200] = {0};
 
     uint32_t _mg_keys_found = 0;        // số khóa MobileGestalt trả giá trị hợp lệ
     char _mg_report[512] = {0};         // "KEY=VALUE\n" của các khóa đọc được (cho serial/UI)
@@ -532,6 +503,11 @@ private:
     std::array<std::array<char, 48>, SessionInfoCount> _session_info{};
     uint8_t _session_info_index = 0;
     bool _device_info_ready = false;
+    bool _querying_disk = false;      // đang hỏi 1 khóa disk_usage (sau vòng SessionInfo)
+    uint8_t _disk_index = 0;          // khóa disk_usage tiếp theo cần hỏi
+    long long _disk_total = -1;       // TotalDiskCapacity (byte)
+    long long _disk_datacap = -1;     // TotalDataCapacity (byte)
+    long long _disk_free = -1;        // AmountDataAvailable (byte)
     // Set by the UI to send EnterRecovery on the established session; consumed by the USB task.
     volatile bool _enter_recovery_requested = false;
     // On a reuse connect, query iOS/Wi-Fi over plaintext lockdown before StartSession so the

@@ -61,4 +61,12 @@ Source *demo();
 Source *file();
 Source *external();
 
+// Đặt chỗ TRƯỚC bộ đệm vòng DMA 66 KB trong RAM nội (gọi sớm lúc khởi động khi RAM nội còn liền mạch).
+// Giữ vĩnh viễn, tái dùng cho mọi lần thu -> không bao giờ phải tìm khối 66 KB liền trong heap đã phân mảnh.
+// Trả true nếu đã có bộ đệm (vừa cấp hoặc đã cấp trước đó). Nếu false, run() vẫn thử cấp lại khi dùng.
+bool reserveRing(void);
+
+// Kích thước bộ đệm vòng DMA (byte) - để log.
+size_t ringBytes(void);
+
 }  // namespace HCCSpmiSource

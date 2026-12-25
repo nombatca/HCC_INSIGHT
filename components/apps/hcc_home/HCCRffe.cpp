@@ -29,6 +29,14 @@
 #ifndef CONFIG_HCC_RFFE_HALF_PERIOD_US
 #define CONFIG_HCC_RFFE_HALF_PERIOD_US 5
 #endif
+// Chân điều khiển DIR của mạch chuyển mức dual-mode (LVC1T45) để SCAN qua level shifter.
+// DIR=1 -> A->B (P4 đẩy ra bus), DIR=0 -> B->A (nhận). -1 = nối thẳng / không có mạch (bỏ qua).
+#ifndef CONFIG_HCC_RFFE_DIR_SCLK_GPIO
+#define CONFIG_HCC_RFFE_DIR_SCLK_GPIO -1
+#endif
+#ifndef CONFIG_HCC_RFFE_DIR_SDATA_GPIO
+#define CONFIG_HCC_RFFE_DIR_SDATA_GPIO -1
+#endif
 
 namespace HCCRffe {
 
@@ -37,6 +45,8 @@ static const char *RFFE_DIR = BSP_SD_MOUNT_POINT "/rffe";
 
 static const int PIN_SCLK = CONFIG_HCC_RFFE_SCLK_GPIO;
 static const int PIN_SDATA = CONFIG_HCC_RFFE_SDATA_GPIO;
+static const int PIN_DIR_SCLK = CONFIG_HCC_RFFE_DIR_SCLK_GPIO;    // DIR shifter trên dây SCLK (vật lý)
+static const int PIN_DIR_SDATA = CONFIG_HCC_RFFE_DIR_SDATA_GPIO;  // DIR shifter trên dây SDATA (vật lý)
 static const uint32_t HALF_US = CONFIG_HCC_RFFE_HALF_PERIOD_US;
 
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -616,8 +626,25 @@ static inline void sdata(int v)
     gpio_set_level(static_cast<gpio_num_t>(s_pin_dat), v);
 }
 
+// Đặt DIR của mạch chuyển mức cho shifter trên 1 chân vật lý. level=1 -> A->B (P4 đẩy ra bus),
+// level=0 -> B->A (nhận). Bỏ qua nếu chân đó không có DIR (nối thẳng).
+static inline void dirWrite(int phys_pin, int level)
+{
+    int dir = -1;
+    if (phys_pin == PIN_SCLK) {
+        dir = PIN_DIR_SCLK;
+    } else if (phys_pin == PIN_SDATA) {
+        dir = PIN_DIR_SDATA;
+    }
+    if (dir >= 0) {
+        gpio_set_level(static_cast<gpio_num_t>(dir), level);
+    }
+}
+
 static inline void sdataDrive(bool drive)
 {
+    // Mạch chuyển mức: SDATA cùng chiều với P4 (đẩy khi gửi lệnh, nhận lúc slave trả data / bus park).
+    dirWrite(s_pin_dat, drive ? 1 : 0);
     gpio_set_direction(static_cast<gpio_num_t>(s_pin_dat), drive ? GPIO_MODE_INPUT_OUTPUT : GPIO_MODE_INPUT);
 }
 
@@ -635,6 +662,18 @@ static void gpioInit(void)
     gpio_config(&io);
     gpio_set_level(static_cast<gpio_num_t>(PIN_SCLK), 0);
     gpio_set_level(static_cast<gpio_num_t>(PIN_SDATA), 0);
+    // Chân DIR mạch chuyển mức (nếu có): output, mặc định 0 = chiều NHẬN (board không đẩy bus khi rảnh).
+    uint64_t dir_mask = 0;
+    if (PIN_DIR_SCLK >= 0) dir_mask |= (1ULL << (PIN_DIR_SCLK & 63));
+    if (PIN_DIR_SDATA >= 0) dir_mask |= (1ULL << (PIN_DIR_SDATA & 63));
+    if (dir_mask != 0) {
+        gpio_config_t dio = {};
+        dio.pin_bit_mask = dir_mask;
+        dio.mode = GPIO_MODE_OUTPUT;
+        gpio_config(&dio);
+        if (PIN_DIR_SCLK >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SCLK), 0);
+        if (PIN_DIR_SDATA >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SDATA), 0);
+    }
     s_gpio_ready = true;
 }
 
@@ -645,6 +684,10 @@ static void setOrientation(bool swapped)
     s_pin_dat = swapped ? PIN_SCLK : PIN_SDATA;
     gpio_set_direction(static_cast<gpio_num_t>(s_pin_clk), GPIO_MODE_INPUT_OUTPUT);
     gpio_set_direction(static_cast<gpio_num_t>(s_pin_dat), GPIO_MODE_INPUT_OUTPUT);
+    // Mạch chuyển mức: P4 là master -> clock luôn đẩy ra bus; data bắt đầu ở chế độ đẩy (sẽ do
+    // sdataDrive lật sang nhận lúc đọc). DIR theo chân VẬT LÝ nên khớp cả khi đảo dây (swapped).
+    dirWrite(s_pin_clk, 1);
+    dirWrite(s_pin_dat, 1);
     sclk(0);
     sdata(0);
     esp_rom_delay_us(50);
@@ -756,6 +799,15 @@ static bool busIdleLow(void)
     }
     sdataDrive(true);
     sdata(0);
+    // Mạch chuyển mức + VIO có pull-up: bus nghỉ ở mức CAO là BÌNH THƯỜNG (bus đang sống), không
+    // phải lỗi. Guard idle-low chỉ đúng cho nối thẳng (chỉ pull-down nội). Khi có DIR (level shifter)
+    // thì bỏ qua guard này; chống USID ảo đã chuyển sang probeUsid (loại khi định danh toàn 0xFF).
+    if (PIN_DIR_SDATA >= 0) {
+        if (highs > 0) {
+            ESP_LOGI(TAG, "Bus nghỉ mức cao (VIO pull-up) qua level shifter - OK, vẫn quét");
+        }
+        return true;
+    }
     return highs == 0;
 }
 
@@ -785,6 +837,12 @@ static bool probeUsid(uint8_t usid, UsidResult &u)
     u.id_ok[2] = true;
     u.id_ok[0] = readReg(usid, 0x1D, &u.id_regs[0]);
     u.id_ok[1] = readReg(usid, 0x1E, &u.id_regs[1]);
+    // Chống USID ảo khi bus kẹt mức cao (level shifter + VIO pull-up, không có slave): mọi lần đọc ra
+    // 0xFF. Chỉ xảy ra với usid=15 (0x1F[3:0]=0xF). Loại nếu cả 3 thanh ghi định danh đều 0xFF.
+    if (r1 == 0xFF && u.id_ok[0] && u.id_regs[0] == 0xFF && u.id_ok[1] && u.id_regs[1] == 0xFF) {
+        ESP_LOGW(TAG, "USID 0x%X: 0x1F/0x1D/0x1E đều 0xFF (bus kéo cao, không slave) - bỏ (nghi ảo)", usid);
+        return false;
+    }
     ESP_LOGI(TAG, "USID 0x%X: 0x1F=0x%02X 0x1D=%s0x%02X 0x1E=%s0x%02X", usid, r1, u.id_ok[0] ? "" : "?",
              u.id_regs[0], u.id_ok[1] ? "" : "?", u.id_regs[1]);
     return true;
@@ -923,6 +981,91 @@ static void scanTask(void *)
     s_serial = s_serial + 1;
     s_busy = false;
     vTaskDelete(nullptr);
+}
+
+// ==================== Dump toàn bộ thanh ghi 1 USID ====================
+
+static DumpResult s_dump;
+static volatile uint32_t s_dump_serial = 0;
+static uint8_t s_dump_usid = 0;
+
+static void dumpTask(void *)
+{
+    DumpResult d = {};
+    d.usid = s_dump_usid;
+    gpioInit();
+
+    // Tìm USID theo cả hai chiều chân (như scanTask), giữ chiều nào thấy.
+    bool idle_ok = false;
+    const bool first = pinsSwapped();
+    for (int attempt = 0; attempt < 2 && !d.responded; ++attempt) {
+        const bool sw = (attempt == 0) ? first : !first;
+        setOrientation(sw);
+        if (!busIdleLow()) {
+            continue;
+        }
+        idle_ok = true;
+        UsidResult u = {};
+        u.usid = d.usid;
+        if (probeUsid(d.usid, u)) {
+            d.responded = true;
+            d.swapped = pinsSwapped();
+        }
+    }
+    if (!d.responded) {
+        setOrientation(false);
+    }
+
+    if (d.responded) {
+        for (int r = 0; r <= 0xFF; ++r) {
+            uint8_t v = 0;
+            const bool ok = readReg(d.usid, (uint16_t)r, &v);
+            d.values[r] = v;
+            d.ok[r] = ok;
+            d.nok += ok ? 1 : 0;
+            if ((r & 0x1F) == 0x1F) {
+                vTaskDelay(1);  // nhường CPU định kỳ
+            }
+        }
+        snprintf(d.message, sizeof(d.message), "USID 0x%X: đọc tin cậy %d/256 thanh ghi%s", d.usid, d.nok,
+                 d.swapped ? " (dây đảo)" : "");
+    } else if (!idle_ok) {
+        snprintf(d.message, sizeof(d.message),
+                 "SDATA bị kéo lên khi nghỉ ở cả hai chiều - không đọc (pull-up / chạm nguồn)");
+    } else {
+        snprintf(d.message, sizeof(d.message), "USID 0x%X không phản hồi (kiểm nguồn 1,8V, mạch chuyển mức)",
+                 d.usid);
+    }
+    ESP_LOGI(TAG, "%s", d.message);
+
+    s_dump = std::move(d);
+    s_dump_serial = s_dump_serial + 1;
+    s_busy = false;
+    vTaskDelete(nullptr);
+}
+
+bool startDump(uint8_t usid)
+{
+    if (s_busy || !configured()) {
+        return false;
+    }
+    s_dump_usid = usid;
+    s_busy = true;
+    if (xTaskCreatePinnedToCore(dumpTask, "hcc_rffe_dump", 6144, nullptr, 5, nullptr, HCC_CORE_WORK) != pdPASS) {
+        s_busy = false;
+        return false;
+    }
+    return true;
+}
+
+uint32_t dumpSerial(void)
+{
+    return s_dump_serial;
+}
+
+const DumpResult &dumpResult(void)
+{
+    return s_dump;
 }
 
 bool startScan(const std::vector<RefEntry> &ref)
@@ -1122,6 +1265,9 @@ bool claimPins(void)
 
 void releasePins(void)
 {
+    // Về chiều NHẬN: mạch chuyển mức ngừng đẩy ra bus máy khi không quét (tránh xung đột với RF master).
+    if (PIN_DIR_SCLK >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SCLK), 0);
+    if (PIN_DIR_SDATA >= 0) gpio_set_level(static_cast<gpio_num_t>(PIN_DIR_SDATA), 0);
     s_gpio_ready = false;  // chân đã bị cấu hình lại (PARLIO): lần quét sau gọi gpioInit lại
     s_busy = false;
 }

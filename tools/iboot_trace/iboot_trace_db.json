@@ -1,0 +1,1832 @@
+[
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "505938abd6cebd8",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/spmi_common/spmi_common.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "8d3ff3cd3759614",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/rtbuddy/rtbuddy.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b5255f381ca81f9",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "PMIC_POWER",
+    "source_file_guess": "drivers/apple/smc/power.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "89994699affdef",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/manifest_handoff/manifest_handoff.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b1c4237c7bcbc28",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "drivers/flash_nor/spi_flash.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cf9b07b0b523013",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "drivers/apple/asmi/asmi.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "78faf5021313e82",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/nvram/xnu_nvram/xnu_nvram.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "ee37000f60f2e6c",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/syscfg/format/syscfg_v2/syscfg_v2.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "e2846af5eb52553",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/env/env.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "29e183cf63ce738",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DISPLAY_DCP",
+    "source_file_guess": "drivers/display/summit/summit.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d6ff466fdb426fd",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DISPLAY_DCP",
+    "source_file_guess": "lib/paint/paint.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "44792db82801d1",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/usb/usb_dfu.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "8d149238579162",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "KERNEL_BOOT",
+    "source_file_guess": "apps/iBoot/upgrade.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a1d0368c9207c1",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/usb/usb_controller.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d321190e9bf4a4",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/image/image.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "ea0f64a4253252",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/usb/usb.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "1146f7662f76128",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "platform/t8012/init.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "11a12b6063c71bb",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "drivers/apple/ans2/ans2.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "128ee05ea06efe3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DISPLAY_DCP",
+    "source_file_guess": "drivers/apple/adbe/adbe.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "12fee2c9d9c358a",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/himem/himem.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "16fc6bd46eff0a3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "drivers/nvme/nvme_blockdev.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "19e9cf362ef77c2",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/nvram/nvram.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "1a618789140ad84",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/rtbuddy/rtkit_firmware.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "1d48c592ce4f38c",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "platform/generic/platform_dep.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "1fc16f09f731390",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/rtbuddy/endpoints/crashlog_decoder.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "27bc020f86aa6d9",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "arch/arm64/timer.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "2d2fa2a9625c0de",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/rtbuddy/endpoints/syslog_ep.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "2fa51a84caa15d9",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/paniclog/paniclog.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "305e555c8e4b974",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DEVICETREE",
+    "source_file_guess": "lib/devicetree/devicetree.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3118294eda38cde",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "lib/fs/fs.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "32082f0991013e7",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/rtbuddy/endpoints/ioreporting_ep.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "337a834f05a86eb",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/usb/usb_core.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "34ad2e1b005dac6",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/nonce/nonce.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "383323a17a17bdd",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "sys/hash.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3974bfd3d441da3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "KERNEL_BOOT",
+    "source_file_guess": "apps/iBoot/main.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3dbf4813d23669d",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/usb/usb_transfer.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3dfcb770dc4184d",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/heap/heap.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "4017cc8f697059e",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "sys/halt.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "45a054fc6ed9cb1",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DISPLAY_DCP",
+    "source_file_guess": "drivers/apple/adfe_v2/adfe_v2.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "4fbf8fe65e3b7c6",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "PMIC_POWER",
+    "source_file_guess": "drivers/dialog/smc/power.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "5383366e236c433",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "drivers/apple/aes_v2/aes_v2.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "55765e86f67c884",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/sys/lock.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "563cf8446498b88",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/slice/slice.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "591cbeb7309de42",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "platform/defaults/platform_get_default_gpio_cfg.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "5f1be8907cf85ae",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/trustcache/trustcache.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "5fb389c880ed083",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/synopsys/usbotg/synopsys_otg.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "62039c63193986a",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/sepfw/sepfirmware.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "622f0e2b53ba400",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "lib/fs/apfs/apfs_io.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6369a885c7def0d",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/aic_v1/aic_v1.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6476b5993bf0843",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "KERNEL_BOOT",
+    "source_file_guess": "sys/boot.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6974d0e64a41c38",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DRAM",
+    "source_file_guess": "platform/t8012/dcs_v2/dcs_misc.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6a6e5b077ed3d6f",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DEVICETREE",
+    "source_file_guess": "lib/devicetree/devicetree_load.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6ce7fa4a7965371",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "arch/arm64/handlers.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "7072b9b7898c01e",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/libc/printf_chk.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "7311b67eeb2cb49",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/sart/sart.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "75add4b21f7c211",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "drivers/aes/aes.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "788b0aeb594b95d",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "lib/blockdev/subdev.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "7ab90c923dae682",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "KERNEL_BOOT",
+    "source_file_guess": "apps/iBoot/boot.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "7f08e6b5656548f",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/rtbuddy/endpoints/management_ep.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "816e7cb5589f634",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "lib/blockdev/mem_blockdev.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "83eeee7ebe28907",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/random/random.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "894d6ca0c83acd5",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/macho/dt.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "8d1d6480abe33de",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/rtbuddy/endpoints/crashlog_ep.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "8f871f6069439d2",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "drivers/apple/dockchannel/dockchannel_uart.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "9646deccc5a07df",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "drivers/flash_nor/nor.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "9905b4edc794469",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "lib/fs/apfs/apfs.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "9ab7ea948e501dd",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/mailbox/mailbox128/mailbox128.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "9d29bff3de2f1d0",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DRAM",
+    "source_file_guess": "platform/t8012/dcs_v2/dcs_calibration.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "9dd7a41e3b2bbad",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/handoff/handoff.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a3215c29bd45c79",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "drivers/samsung/uart/uart.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a3a3143604d1cbe",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/image/image4/image4_wrapper.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a3ca66f2d546829",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "drivers/apple/smc/smc.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a60aa294185a059",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/syscfg/syscfg.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "a623ae368d5800d",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "drivers/apple/sep/sep_client.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "ad486fa393ec77a",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/image/image4/image4_partial.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b2ab4e1701ff796",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/gpio/gpio.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b3206497b8a9782",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/reconfig/reconfig.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b347e76762be1ba",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "platform/generic/platform_indep.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b3c68eb611ff63b",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "drivers/apple/ccc/ccc.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b4ebe6fdc23a646",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "arch/arm64/mmu.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "bd8be62280578be",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "sys/security.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "c3719295753c4d3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "sys/supervisor.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "c3bf8bce75d7900",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DISPLAY_DCP",
+    "source_file_guess": "drivers/synopsys/mipi/dsim.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "c8236b3a04ee390",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/macho/macho.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cb5568870038567",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "arch/arm64/task.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cbc0ab19870954d",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "KERNEL_BOOT",
+    "source_file_guess": "apps/iBoot/firmware.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cc41098f622d032",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/mapper/mapper.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d3867c5c5ae3d8b",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "sys/task.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d50aa58e23f4d4e",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/a7iop/a7iop.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d64e4ac4ef51039",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "drivers/nvme/nvme.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d712657af467eb2",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "USB",
+    "source_file_guess": "drivers/usbphy/usbphy.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "dce7b01f6ef60a3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "FIRMWARE_LOADING",
+    "source_file_guess": "lib/macho/kernelcache.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "e07221ad418c9d8",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DISPLAY_DCP",
+    "source_file_guess": "drivers/apple/dither/dither.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "e4a1138e30a0d9b",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "drivers/apple/mailbox/mailbox64/mailbox64.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "e51893b627f0e6e",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "PMIC_POWER",
+    "source_file_guess": "lib/power/power.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "eaa42379f549cbe",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "sys/debug.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "ec06a4d16c8adb1",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DRAM",
+    "source_file_guess": "drivers/apple/dcs_v2/dcs.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "eff478cd85e2305",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/libc/misc.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "f09613ac754f1b8",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "NAND_ANS",
+    "source_file_guess": "lib/blockdev/blockdev.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Supported)"
+    ],
+    "confidence": "MEDIUM"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "f44c5811d66eaf6",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": "lib/huffman/huffman.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "f4f3c0599de776b",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "DRAM",
+    "source_file_guess": "platform/t8012/miu/miu.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Tentative)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "fa351f01526260a",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "CPU_EARLY_BOOT",
+    "source_file_guess": "lib/mib/mib.c",
+    "description_vi": "",
+    "evidence": [
+      "RipperDoc table (Probable)"
+    ],
+    "confidence": "LOW"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "cf04bf97efcfb5e",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~55 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d6d8d5372d7850a",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~39 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "970995cadb21431",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~26 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "956d543d057efe0",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~25 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "af714dbce4d39c3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~30 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "6e26078e119d4f2",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~20 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "84495494ba4a5a5",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~21 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "382b60ab9c8d005",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~12 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "d8a4ba2885027aa",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "adc1ce7fe5a8e28",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3d8efc6452c6cc3",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~24 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "9d3861cf3bd3cd0",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~12 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "7fbdabb2dfe44d2",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~12 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "eb354a5d02629f4",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~11 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "490dd6a1de0c147",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "78b649d8c2472a1",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~9 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "c8fcb951d0b2a99",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~7 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3126e7152a6b845",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~5 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "b0296e4c19539a0",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~4 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  },
+  {
+    "board": "d94ap",
+    "iboot_build": "mBoot-20457.62.1",
+    "trace_id": "3bdace14b1a9a68",
+    "trace_value": null,
+    "binary_offset": null,
+    "function_address": null,
+    "module": "UNKNOWN",
+    "source_file_guess": null,
+    "description_vi": "",
+    "evidence": [
+      "Xuất hiện trong log d83ap+d94ap, tần suất ~4 (chưa map)"
+    ],
+    "confidence": "UNKNOWN"
+  }
+]

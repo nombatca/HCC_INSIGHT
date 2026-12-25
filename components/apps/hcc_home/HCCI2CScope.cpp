@@ -116,8 +116,10 @@ float sclFrequency(const uint8_t *s, int n, float period_us)
 namespace {
 
 const char *TAG = "HCCI2CScope";
-constexpr int PIN_SDA = 4;  // bus I2C ngoài (giống I2C SCANNER / EEPROM)
-constexpr int PIN_SCL = 5;
+// Đi qua level shifter RFFE (chiều nhận): SCL ↔ dây SCLK (GPIO2), SDA ↔ dây SDATA (GPIO3).
+// DIR (GPIO4/5) để thấp = chiều nhận (10k kéo sẵn). Tap bus I2C 1,8V của baseband vào J1.
+constexpr int PIN_SCL = 2;
+constexpr int PIN_SDA = 3;
 constexpr int RING = 8192;  // số mẫu (lũy thừa 2)
 constexpr int PRE = RING / 8;
 

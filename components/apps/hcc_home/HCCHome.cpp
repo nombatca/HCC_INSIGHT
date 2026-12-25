@@ -22,9 +22,17 @@ void hccMemoryReport(const char *where);
 #include "HCCViText.hpp"
 #include "HCCRffeView.hpp"
 #include "HCCI2CScopeView.hpp"
+#include "HCCI2CMonitorView.hpp"
+#include "HCCI2CMonitor.hpp"
+#include "HCCSpmiMonitor.hpp"
+#include "HCCI2CRegView.hpp"
+#include "HCCI2CMapView.hpp"
 #include "HCCLogicView.hpp"
 #include "HCCSpmiView.hpp"
 #include "HCCEepromView.hpp"
+#include "HCCUartBBView.hpp"
+#include "HCCSpiNorView.hpp"
+#include "HCCI2CBB.hpp"
 LV_IMG_DECLARE(img_app_hcc_insight);
 LV_IMG_DECLARE(img_hcc_insight_bg);
 // Icon menu tu ve (cyan line-art) cho tung chuc nang
@@ -312,6 +320,22 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         }
     }
 
+    // Bộ nhớ (byte) -> GB thập phân (1 GB = 1e9, giống Apple). Hiện Tổng + Đã dùng (≈ Settings vì
+    // cùng tính purgeable là đã dùng). "Còn trống" chính xác như Settings không đọc được qua USB.
+    char disk[56];
+    disk[0] = '\0';
+    const long long disk_total = app->_usb_transport.diskTotalBytes();
+    const long long disk_used = app->_usb_transport.diskUsedBytes();
+    if (disk_total > 0) {
+        const long long tg = (disk_total + 500000000LL) / 1000000000LL;
+        if (disk_used >= 0) {
+            const long long ug = (disk_used + 500000000LL) / 1000000000LL;
+            snprintf(disk, sizeof(disk), "%lldGB · đã dùng %lldGB", tg, ug);
+        } else {
+            snprintf(disk, sizeof(disk), "%lldGB", tg);
+        }
+    }
+
     const struct {
         const char *label;
         const char *value;
@@ -322,6 +346,7 @@ void HCCHome::buildUsbInfoRows(HCCHome *app)
         {"Wi-Fi", app->_usb_transport.wifiAddress()},
         {"Bluetooth", app->_usb_transport.bluetoothAddress()},
         {"Baseband", app->_usb_transport.basebandVersion()},
+        {"Bộ nhớ", disk},
         {"Camera sau", cam_rear != nullptr ? cam_rear : ""},
         {"Camera trước", cam_front != nullptr ? cam_front : ""},
         {"Face ID/Touch ID", bio != nullptr ? bio : ""},
@@ -1167,11 +1192,11 @@ void HCCHome::showHome()
     tile(1, &icon_rffe,     "RFFE",               onRffeClicked);
     tile(2, &icon_usb,      "USB HUB",            onUSBClicked);
     tile(3, &icon_eeprom,   "EEPROM",             onEepromClicked);
-    tile(4, &icon_baseband, "BASEBAND",           onModuleClicked);
+    tile(4, &icon_baseband, "AP BB UART DEBUG",    onUartBBClicked);
     tile(5, &icon_panic,    "PANIC & AI ANALYZE", onPanicClicked);
     tile(6, &icon_spmi,     "SPMI",               onSpmiClicked);
     tile(7, &icon_usbdisk,  "USB DISK",           onUsbDiskClicked);
-    tile(8, &icon_logic,    "LOGIC ANALYZER",     onLogicClicked);
+    tile(8, &icon_logic,    "NOR FLASH",          onNorFlashClicked);
 
     /* ===== Thanh trạng thái dưới (chỉ Ready, không ESP/PSRAM/Flash) ===== */
     lv_obj_t *bar = lv_obj_create(_screen);
@@ -2323,11 +2348,116 @@ void HCCHome::onI2CScopeBack(lv_event_t *event)
     }
 }
 
-// Gọi từ task chụp sóng (nhân 0): dùng chung bus GPIO4/5 với I2C SCANNER / EEPROM.
+void HCCHome::onI2CMonitorClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    // GIÁM SÁT dùng PARLIO trên GPIO2/3; giải phóng bus i2c master (SCAN) đang giữ 2/3 để tránh xung đột chân.
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);  // dọn ngắt/giao dịch treo trước khi gỡ (tránh panic hw=0)
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCI2CMonitorView::show(app->_screen, onI2CMonitorBack, app);
+}
+
+void HCCHome::onI2CMonitorBack(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app != nullptr) {
+        app->showI2C();
+    }
+}
+
+void HCCHome::onI2CRegClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCI2CRegView::show(app->_screen, onI2CRegBack, app);
+}
+
+void HCCHome::onI2CRegBack(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app != nullptr) {
+        app->showI2C();
+    }
+}
+
+void HCCHome::onI2CMapClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCI2CMapView::show(app->_screen, onI2CMapBack, app);
+}
+
+void HCCHome::onI2CMapBack(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app != nullptr) {
+        app->showI2C();
+    }
+}
+
+// Gọi từ task chụp sóng (nhân 0): dùng chung bus GPIO2/3 với I2C SCANNER / EEPROM.
 void *HCCHome::i2cBusForScope(void *user)
 {
     HCCHome *app = static_cast<HCCHome *>(user);
     return app != nullptr ? static_cast<void *>(app->ensureI2CBus()) : nullptr;
+}
+
+// UART BASEBAND: đọc log UART modem qua cổng J-DEBUG (dùng tile BASEBAND).
+void HCCHome::onUartBBClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    // UART dùng dây SDATA (GPIO3); giải phóng bus i2c master (SCAN/EEPROM) nếu đang giữ 2/3 để tránh xung đột chân.
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCUartBBView::show(app->_screen, onBackClicked, app);
+}
+
+void HCCHome::onNorFlashClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) {
+        return;
+    }
+    // NOR FLASH (SPI bit-bang) dùng GPIO2/3/4/5 - giải phóng bus i2c cứng nếu đang giữ (tránh xung đột chân).
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCSpiNorView::show(app->_screen, onBackClicked, app);
+}
+
+// EEPROM: trả bus theo hướng SCL/SDA yêu cầu (tự đảo khi dò không thấy chip).
+void *HCCHome::i2cBusForEeprom(void *user, bool swap)
+{
+    HCCHome *app = static_cast<HCCHome *>(user);
+    return app != nullptr ? static_cast<void *>(app->ensureI2CBus(swap)) : nullptr;
 }
 
 void HCCHome::onEepromClicked(lv_event_t *event)
@@ -2336,10 +2466,16 @@ void HCCHome::onEepromClicked(lv_event_t *event)
     if (app == nullptr || app->_screen == nullptr) {
         return;
     }
-    // EEPROM TOOL mới (HCCEepromView); dùng chung bus I2C GPIO4/5 với I2C SCANNER.
+    // EEPROM TOOL (HCCEepromView): I2C bit-bang qua mạch chuyển mức RFFE (GPIO2/3 + DIR). Giải phóng bus
+    // i2c cứng nếu màn trước đang giữ GPIO2/3 (tránh xung đột với bit-bang).
+    if (app->_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(app->_external_i2c_bus);
+        i2c_del_master_bus(app->_external_i2c_bus);
+        app->_external_i2c_bus = nullptr;
+    }
     app->detachScreenObjects();
     lv_obj_clean(app->_screen);
-    HCCEepromView::show(app->_screen, onBackClicked, app, i2cBusForScope, app);
+    HCCEepromView::show(app->_screen, onBackClicked, app, i2cBusForEeprom, app);
 }
 
 // Shared setup for both EEPROM operations: mark busy, show status, disable both buttons.
@@ -2954,7 +3090,7 @@ void HCCHome::showI2C()
     lv_obj_t *bus_info = lv_label_create(_screen);
     lv_label_set_text(
         bus_info,
-        "SDA: GPIO 4    SCL: GPIO 5"
+        "SDA: GPIO 3    SCL: GPIO 2"
     );
     lv_obj_align(
         bus_info,
@@ -2976,7 +3112,7 @@ void HCCHome::showI2C()
     _scan_button = lv_btn_create(_screen);
     lv_obj_set_size(
         _scan_button,
-        180,
+        150,
         60
     );
     lv_obj_align(
@@ -3006,14 +3142,44 @@ void HCCHome::showI2C()
     );
 
     lv_obj_t *scope_button = lv_btn_create(_screen);
-    lv_obj_set_size(scope_button, 180, 60);
-    lv_obj_align(scope_button, LV_ALIGN_TOP_LEFT, 224, 105);
+    lv_obj_set_size(scope_button, 150, 60);
+    lv_obj_align(scope_button, LV_ALIGN_TOP_LEFT, 186, 105);
     lv_obj_set_style_bg_color(scope_button, lv_color_hex(0x7A4FD8), 0);
     lv_obj_add_event_cb(scope_button, onI2CScopeClicked, LV_EVENT_CLICKED, this);
     lv_obj_t *scope_label = lv_label_create(scope_button);
     lv_label_set_text(scope_label, "XEM SÓNG");
     lv_obj_center(scope_label);
     lv_obj_set_style_text_font(scope_label, &lv_font_be_vietnam_18, 0);
+
+    lv_obj_t *mon_button = lv_btn_create(_screen);
+    lv_obj_set_size(mon_button, 150, 60);
+    lv_obj_align(mon_button, LV_ALIGN_TOP_LEFT, 344, 105);
+    lv_obj_set_style_bg_color(mon_button, lv_color_hex(0x1E7A5A), 0);
+    lv_obj_add_event_cb(mon_button, onI2CMonitorClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t *mon_label = lv_label_create(mon_button);
+    lv_label_set_text(mon_label, "GIÁM SÁT");
+    lv_obj_center(mon_label);
+    lv_obj_set_style_text_font(mon_label, &lv_font_be_vietnam_18, 0);
+
+    lv_obj_t *reg_button = lv_btn_create(_screen);
+    lv_obj_set_size(reg_button, 150, 60);
+    lv_obj_align(reg_button, LV_ALIGN_TOP_LEFT, 502, 105);
+    lv_obj_set_style_bg_color(reg_button, lv_color_hex(0x7A4FD8), 0);
+    lv_obj_add_event_cb(reg_button, onI2CRegClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t *reg_label = lv_label_create(reg_button);
+    lv_label_set_text(reg_label, "THANH GHI");
+    lv_obj_center(reg_label);
+    lv_obj_set_style_text_font(reg_label, &lv_font_be_vietnam_18, 0);
+
+    lv_obj_t *map_button = lv_btn_create(_screen);
+    lv_obj_set_size(map_button, 150, 60);
+    lv_obj_align(map_button, LV_ALIGN_TOP_LEFT, 660, 105);
+    lv_obj_set_style_bg_color(map_button, lv_color_hex(0x1E7A5A), 0);
+    lv_obj_add_event_cb(map_button, onI2CMapClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t *map_label = lv_label_create(map_button);
+    lv_label_set_text(map_label, "BẢNG MAP");
+    lv_obj_center(map_label);
+    lv_obj_set_style_text_font(map_label, &lv_font_be_vietnam_18, 0);
 
     _scan_status_label = lv_label_create(_screen);
     lv_label_set_text(
@@ -3023,7 +3189,7 @@ void HCCHome::showI2C()
     lv_obj_align(
         _scan_status_label,
         LV_ALIGN_TOP_LEFT,
-        424,
+        822,
         122
     );
     lv_obj_set_style_text_color(
@@ -3146,7 +3312,7 @@ void HCCHome::onScanClicked(lv_event_t *event)
     if (app->_scan_result_label != nullptr) {
         lv_label_set_text(
             app->_scan_result_label,
-            "Scanning I2C bus..."
+            "Đang dò địa chỉ (chủ động)..."
         );
     }
 
@@ -3220,102 +3386,93 @@ void HCCHome::applyScanResult(void *arg)
 } 
 void HCCHome::performScan()
 {
-    i2c_master_bus_handle_t bus = _external_i2c_bus;
-    if (bus == nullptr) {
-        i2c_master_bus_config_t bus_config = {};
-
-        bus_config.i2c_port = I2C_NUM_0;
-        bus_config.sda_io_num = GPIO_NUM_4;
-        bus_config.scl_io_num = GPIO_NUM_5;
-        bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
-        bus_config.glitch_ignore_cnt = 7;
-        bus_config.trans_queue_depth = 0;
-        bus_config.flags.enable_internal_pullup = true;
-
-        esp_err_t ret = i2c_new_master_bus(
-            &bus_config,
-            &_external_i2c_bus
-        );
-
-        if (ret != ESP_OK) {
-            snprintf(
-                _scan_status,
-                sizeof(_scan_status),
-                "I2C init: %s",
-                esp_err_to_name(ret)
-            );
-            return;
-        }
-
-        bus = _external_i2c_bus;
-    }
-
-    if (bus == nullptr) {
-        snprintf(
-            _scan_status,
-            sizeof(_scan_status),
-            "I2C bus unavailable"
-        );
-        return;
-    }
-
+    // SCAN CHỦ ĐỘNG bằng I2C BIT-BANG qua mạch chuyển mức RFFE (LVC1T45 + DIR), giả lập open-drain nên ACK
+    // của IC về được P4 (mạch một chiều vẫn quét được). Tự thử cả 2 chiều SCL/SDA. probe 0x08..0x77.
     _scan_result[0] = '\0';
 
-    esp_err_t reset_ret = i2c_master_bus_reset(bus);
-
-    if (reset_ret != ESP_OK) {
-        snprintf(
-            _scan_status,
-            sizeof(_scan_status),
-            "I2C reset: %s",
-            esp_err_to_name(reset_ret)
-        );
-        return;
+    // Giải phóng bus i2c cứng nếu màn trước (XEM SÓNG...) đang giữ GPIO2/3 -> tránh xung đột với bit-bang.
+    if (_external_i2c_bus != nullptr) {
+        i2c_master_bus_reset(_external_i2c_bus);
+        i2c_del_master_bus(_external_i2c_bus);
+        _external_i2c_bus = nullptr;
     }
 
-    // Quét toàn dải địa chỉ 7 bit hợp lệ 0x08..0x77 (bỏ địa chỉ dành riêng).
+    HCCI2CBB::setSpeed(50000);
+    char err[32] = "";
     int found = 0;
-    size_t len = 0;
-    _scan_result[0] = '\0';
-    for (uint16_t addr = 0x08; addr <= 0x77; ++addr) {
-        const esp_err_t probe_ret = i2c_master_probe(bus, addr, 20);
-        if (probe_ret == ESP_OK) {
-            if (len < sizeof(_scan_result)) {
-                len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X",
-                                found == 0 ? "" : (found % 8 == 0 ? "\n" : "   "), addr);
-            }
-            ++found;
-        } else if (probe_ret == ESP_ERR_TIMEOUT) {
-            snprintf(_scan_result, sizeof(_scan_result),
-                     "TIMEOUT tại 0x%02X: SCL / SDA bị giữ mức 0 hoặc thiếu điện trở kéo lên.\n"
-                     "Bấm XEM SÓNG để xem mức trên dây.", addr);
-            snprintf(_scan_status, sizeof(_scan_status), "I2C BUS TIMEOUT");
-            return;
-        } else if (probe_ret != ESP_ERR_NOT_FOUND) {
-            snprintf(_scan_result, sizeof(_scan_result), "Lỗi probe 0x%02X: %s", addr, esp_err_to_name(probe_ret));
-            snprintf(_scan_status, sizeof(_scan_status), "I2C probe error");
-            return;
+    bool bus_ok = false;
+    bool idle_ok = false;
+    for (int sw = 0; sw < 2 && found == 0; ++sw) {
+        HCCI2CBB::setSwap(sw != 0);
+        if (!HCCI2CBB::begin(err, sizeof(err))) {
+            continue;
         }
+        bus_ok = true;
+        if (!HCCI2CBB::busIdle()) {
+            HCCI2CBB::end();  // SDA/SCL bị giữ thấp -> scan sẽ toàn ACK giả; thử hướng kia
+            continue;
+        }
+        idle_ok = true;
+        found = 0;
+        size_t len = 0;
+        _scan_result[0] = '\0';
+        for (uint16_t addr = 0x08; addr <= 0x77; ++addr) {
+            if (HCCI2CBB::probe((uint8_t)addr)) {
+                if (len < sizeof(_scan_result)) {
+                    len += snprintf(_scan_result + len, sizeof(_scan_result) - len, "%s0x%02X",
+                                    found == 0 ? "" : (found % 8 == 0 ? "\n" : "   "), addr);
+                }
+                ++found;
+            }
+        }
+        HCCI2CBB::end();
+        if (found > 0) {
+            snprintf(_scan_status, sizeof(_scan_status), "Chủ động%s: tìm thấy %d IC", sw ? " (đảo)" : "", found);
+        }
+    }
+
+    if (!bus_ok) {
+        snprintf(_scan_status, sizeof(_scan_status), "Chân I2C đang bận (RFFE/SPMI)");
+        return;
+    }
+    if (!idle_ok) {
+        snprintf(_scan_result, sizeof(_scan_result),
+                 "SDA/SCL bị GIỮ MỨC THẤP ở cả 2 chiều.\nNguyên nhân: thiếu/yếu điện trở kéo lên phía bus, VCCB "
+                 "sai áp, hoặc có master khác đang chiếm bus. Kết quả scan sẽ toàn ACK giả nên đã bỏ qua.");
+        snprintf(_scan_status, sizeof(_scan_status), "Bus bị giữ thấp - không scan");
+        return;
     }
     if (found == 0) {
-        snprintf(_scan_result, sizeof(_scan_result), "Không có thiết bị nào trả ACK (0x08 - 0x77)");
-        snprintf(_scan_status, sizeof(_scan_status), "Bus OK - 0 thiết bị");
-    } else {
-        snprintf(_scan_status, sizeof(_scan_status), "Tìm thấy %d thiết bị", found);
+        snprintf(_scan_result, sizeof(_scan_result),
+                 "Không có IC nào trả ACK (0x08-0x77, đã thử cả 2 chiều).\nKiểm tra: main đã cấp nguồn, que đo, "
+                 "điện trở kéo lên 2,2-4,7k phía bus, VCCB đúng áp bus.");
+        snprintf(_scan_status, sizeof(_scan_status), "Bus OK - 0 IC");
     }
 }
 
 // Lazily bring up the shared external I2C bus (same pins as the scanner).
-i2c_master_bus_handle_t HCCHome::ensureI2CBus()
+// swap = true: đảo SCL/SDA (SCL=GPIO3, SDA=GPIO2) cho trường hợp cắm chéo dây EEPROM.
+// Nếu bus đang ở hướng khác thì gỡ rồi tạo lại.
+i2c_master_bus_handle_t HCCHome::ensureI2CBus(bool swap)
 {
     if (_external_i2c_bus != nullptr) {
-        return _external_i2c_bus;
+        if (_i2c_swapped == swap) {
+            return _external_i2c_bus;
+        }
+        // Đổi hướng -> gỡ & tạo lại. Reset bus trước (dọn giao dịch/ngắt còn treo sau probe timeout) rồi
+        // mới gỡ: gỡ bus khi ngắt còn treo -> ngắt bắn vào vùng đã giải phóng -> panic (hw=0x0).
+        i2c_master_bus_reset(_external_i2c_bus);
+        vTaskDelay(pdMS_TO_TICKS(10));
+        i2c_del_master_bus(_external_i2c_bus);
+        _external_i2c_bus = nullptr;
+        vTaskDelay(pdMS_TO_TICKS(10));  // để chân/ngoại vi I2C ổn định trước khi tạo lại
     }
 
     i2c_master_bus_config_t bus_config = {};
     bus_config.i2c_port = I2C_NUM_0;
-    bus_config.sda_io_num = GPIO_NUM_4;
-    bus_config.scl_io_num = GPIO_NUM_5;
+    // Mặc định: SCL=GPIO2, SDA=GPIO3 (GPIO4/5 nay là chân DIR của RFFE). Đảo khi swap.
+    bus_config.scl_io_num = swap ? GPIO_NUM_3 : GPIO_NUM_2;
+    bus_config.sda_io_num = swap ? GPIO_NUM_2 : GPIO_NUM_3;
     bus_config.clk_source = I2C_CLK_SRC_DEFAULT;
     bus_config.glitch_ignore_cnt = 7;
     bus_config.trans_queue_depth = 0;
@@ -3325,6 +3482,8 @@ i2c_master_bus_handle_t HCCHome::ensureI2CBus()
     if (ret != ESP_OK) {
         printf("[HCC EEPROM] I2C init failed: %s\n", esp_err_to_name(ret));
         _external_i2c_bus = nullptr;
+    } else {
+        _i2c_swapped = swap;
     }
     return _external_i2c_bus;
 }

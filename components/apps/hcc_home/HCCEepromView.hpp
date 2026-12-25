@@ -1,6 +1,7 @@
 /*
- * HCCEepromView: màn "EEPROM TOOL" - đọc / ghi / xác minh / xoá EEPROM I2C họ 24Cxx trên bus GPIO4 (SDA) /
- * GPIO5 (SCL), sửa trực tiếp bằng HEX EDITOR, so sánh với chip, sao lưu / phục hồi file .bin trên thẻ SD.
+ * HCCEepromView: màn "EEPROM TOOL" - đọc / ghi / xác minh / xoá EEPROM I2C họ 24Cxx trên bus SCL GPIO2 /
+ * SDA GPIO3 (tự đảo SCL/SDA khi dò không thấy chip), sửa trực tiếp bằng HEX EDITOR, so sánh với chip,
+ * sao lưu / phục hồi file .bin trên thẻ SD.
  *
  *   Cột trái : loại chip, địa chỉ I2C, QUÉT I2C (0x50..0x57), các nút ĐỌC / GHI / XÁC MINH / XOÁ (FF) /
  *              SAO LƯU / PHỤC HỒI. GHI và XOÁ phải bấm 2 lần trong 5 giây mới chạy.
@@ -15,7 +16,8 @@
 
 namespace HCCEepromView {
 
-typedef void *(*BusGetter)(void *user);  // trả i2c_master_bus_handle_t (gọi từ task nền, nhân 0)
+// Trả i2c_master_bus_handle_t (gọi từ task nền, nhân 0). swap = true: đảo SCL/SDA cho trường hợp cắm chéo.
+typedef void *(*BusGetter)(void *user, bool swap);
 
 void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user, BusGetter get_bus, void *bus_user);
 

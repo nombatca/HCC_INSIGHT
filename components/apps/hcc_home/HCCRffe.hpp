@@ -102,6 +102,22 @@ bool busy(void);
 uint32_t reportSerial(void);
 const Report &report(void);
 
+// ==================== Dump toàn bộ thanh ghi 1 USID ====================
+// Đọc thô 0x00..0xFF của một USID (Register Read <=0x1F, Extended Register Read >=0x20). Chỉ là giá trị thô
+// + bit chẵn lẻ; không kết luận. Tự thử cả hai chiều chân để tìm USID.
+struct DumpResult {
+    uint8_t usid = 0;
+    bool responded = false;
+    uint8_t values[256] = {};  // giá trị thô từng thanh ghi
+    bool ok[256] = {};         // bit chẵn lẻ đúng (đọc tin cậy)
+    int nok = 0;               // số thanh ghi đọc tin cậy
+    bool swapped = false;      // tìm thấy ở chiều dây đảo
+    char message[120] = "";
+};
+bool startDump(uint8_t usid);  // false nếu đang bận
+uint32_t dumpSerial(void);
+const DumpResult &dumpResult(void);
+
 // ==================== SPMI ====================
 // SPMI (MIPI System Power Management Interface) dùng cùng khung lệnh với RFFE: SSC, SID 4 bit, Register Read
 // (011a aaaa), Extended Register Read Long (0011 1bbb + địa chỉ 16 bit), parity lẻ, bus park -> dùng chung

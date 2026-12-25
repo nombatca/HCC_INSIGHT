@@ -96,7 +96,14 @@ private:
     // SÓNG I2C: xem SCL / SDA như máy hiện sóng (HCCI2CScopeView).
     static void onI2CScopeClicked(lv_event_t *event);
     static void onI2CScopeBack(lv_event_t *event);
+    static void onI2CMonitorClicked(lv_event_t *event);
+    static void onI2CMonitorBack(lv_event_t *event);
+    static void onI2CRegClicked(lv_event_t *event);
+    static void onI2CRegBack(lv_event_t *event);
+    static void onI2CMapClicked(lv_event_t *event);
+    static void onI2CMapBack(lv_event_t *event);
     static void *i2cBusForScope(void *user);
+    static void *i2cBusForEeprom(void *user, bool swap);  // EEPROM: cho phép tự đảo SCL/SDA
     static void onBackClicked(lv_event_t *event);
     static void onRecoveryClicked(lv_event_t *event);
     // IPHONE HARDWARE CHECK (trong màn USB HUB).
@@ -138,10 +145,13 @@ private:
     static void scanTask(void *arg);
     void performScan();
     i2c_master_bus_handle_t _external_i2c_bus;
+    bool _i2c_swapped = false;  // bus ngoài đang ở hướng đảo SCL/SDA?
     static void applyScanResult(void *arg);
 
     // EEPROM module: đọc EEPROM I2C và lưu bản dump ra thẻ SD.
     static void onEepromClicked(lv_event_t *event);
+    static void onUartBBClicked(lv_event_t *event);  // tile BASEBAND -> màn UART baseband
+    static void onNorFlashClicked(lv_event_t *event);  // tile NOR FLASH -> màn SPI NOR
     static void onEepromDumpClicked(lv_event_t *event);
     static void onEepromProgramClicked(lv_event_t *event);
     static void onEepromFileChanged(lv_event_t *event);
@@ -160,7 +170,7 @@ private:
     void beginEepromOp(const char *status);
     static void applyEepromResult(void *arg);
     static void applyEepromView(void *arg);
-    i2c_master_bus_handle_t ensureI2CBus();
+    i2c_master_bus_handle_t ensureI2CBus(bool swap = false);
 
     // PANIC & AI ANALYZE module.
     static void onPanicClicked(lv_event_t *event);
@@ -343,7 +353,7 @@ private:
     uint16_t _usb_vid;
     uint16_t _usb_pid;
     char _usb_status[64];
-    char _usb_info[512];
+    char _usb_info[640];
 
     volatile bool _scan_scanning;
 
