@@ -1,0 +1,947 @@
+{
+  "schema_version": 1,
+  "product_type": "iPhone18,4",
+  "board": "d23ap",
+  "cpid": "0x8150",
+  "firmware_version": "27.3.1",
+  "firmware_build": "24C101",
+  "iboot_build": "mBoot-20457.62.1",
+  "iboot_uuid": "9F7F37C3-5015-3AC3-8D3F-EDF36A1B9F2A",
+  "binary_size_bytes": 4245816,
+  "binary_sha256": "d49fd4f54000375ff010b82a252d6e9129879e93d833e0300e9b77625b706fcf",
+  "reference_dictionary": "https://github.com/NyanSatan/polinaserial/blob/4babfe8566f9bfcb272ebfb801031d4ee7f1b7a3/sys/iboot_config.h",
+  "firmware_source": "https://updates.cdn-apple.com/2026FallFCS/c9d8b080-4776-468f-b995-e6e109c7c210/iPhone18,4_27.3.1_24C101_Restore.ipsw",
+  "notes": [
+    "Offsets are raw file offsets in the decompressed iBoot payload, not device physical memory addresses.",
+    "Hash presence in current binary is verified; source paths are third-party mappings, not Apple-verified source.",
+    "Line annotations distinguish direct branch/string evidence from context-only interpretations; never conclude an IC fault based on one marker.",
+    "Do not expose device serial number or ECID."
+  ],
+  "hashes": [
+    {
+      "hash": "d6d8d5372d7850a",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x11df68",
+        "0x11e144"
+      ],
+      "source_path": "drivers/apple/iic/iic.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 40,
+          "offset": "0x11d970",
+          "interpretation": "Selected bit in controller availability/configuration mask is clear; returns zero fields. This marker does not itself indicate I2C NACK."
+        }
+      ]
+    },
+    {
+      "hash": "4fbf8fe65e3b7c6",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1b9a8",
+        "0x1be48",
+        "0x1bef0",
+        "0x206e0",
+        "0x20710",
+        "0x20734",
+        "0x20b88",
+        "0x20d04"
+      ],
+      "source_path": "drivers/dialog/smc/power.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 670,
+          "offset": "0x1b9b8",
+          "interpretation": "Log immediately before counted loop"
+        },
+        {
+          "line": 672,
+          "offset": "0x1b9e4",
+          "interpretation": "Counted loop marker"
+        },
+        {
+          "line": 3017,
+          "offset": "0x1ef28",
+          "interpretation": "Table/range check with possible fallback table value; returns value"
+        },
+        {
+          "line": 3464,
+          "offset": "0x1fa38",
+          "interpretation": "Range/table entry mismatch branch; advances to next record"
+        }
+      ]
+    },
+    {
+      "hash": "84088af6a58540e",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x11d5c8",
+        "0x11d5f8",
+        "0x11d6ac"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "b5255f381ca81f9",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1224f8",
+        "0x1238a4",
+        "0x123ad4",
+        "0x123ae8"
+      ],
+      "source_path": "drivers/apple/smc/power.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 526,
+          "offset": "0x122b6c",
+          "interpretation": "SMC key rSOC operation returned nonzero"
+        },
+        {
+          "line": 542,
+          "offset": "0x122bb4",
+          "interpretation": "SMC key rRAM operation returned nonzero"
+        },
+        {
+          "line": 550,
+          "offset": "0x122bfc",
+          "interpretation": "SMC key rVDF operation returned nonzero"
+        },
+        {
+          "line": 574,
+          "offset": "0x122cac",
+          "interpretation": "SMC key rWRM operation returned nonzero"
+        },
+        {
+          "line": 582,
+          "offset": "0x122cf4",
+          "interpretation": "SMC key rVD2 operation returned nonzero"
+        },
+        {
+          "line": 590,
+          "offset": "0x122d3c",
+          "interpretation": "SMC key rVDA operation returned nonzero"
+        },
+        {
+          "line": 598,
+          "offset": "0x122d84",
+          "interpretation": "SMC key rLOW operation returned nonzero"
+        },
+        {
+          "line": 606,
+          "offset": "0x122dcc",
+          "interpretation": "SMC key rVDB operation returned nonzero"
+        }
+      ]
+    },
+    {
+      "hash": "e51893b627f0e6e",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0xe26f0",
+        "0xe2adc",
+        "0xe354c",
+        "0xe3680"
+      ],
+      "source_path": "lib/power/power.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "acd0d4e3949a959",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1301e0",
+        "0x130258",
+        "0x1302c8"
+      ],
+      "source_path": "lib/bootstage/bootstage.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "aab313ac834db81",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x3c998",
+        "0x3ccdc",
+        "0x45518",
+        "0x45c10",
+        "0x45dc0"
+      ],
+      "source_path": "platform/t8150/init.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "52f2aaa60ce2809",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x6319c",
+        "0x63468",
+        "0x637dc",
+        "0x63f6c"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": "DRAM / DCS configuration and AMCC plane configuration",
+      "context_status": "binary_line_text",
+      "line_markers": [
+        {
+          "line": 444,
+          "offset": "0x63100",
+          "interpretation": "TMRS configuration applied for vendor and density (alternate plain-text branch)"
+        },
+        {
+          "line": 477,
+          "offset": "0x633ac",
+          "interpretation": "DCS fuse/configuration routine; exact message unknown"
+        },
+        {
+          "line": 961,
+          "offset": "0x63e70",
+          "interpretation": "AMCC plane count and DRAM size configuration"
+        }
+      ]
+    },
+    {
+      "hash": "970995cadb21431",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0xd320",
+        "0xe214",
+        "0xe6cc",
+        "0x10290",
+        "0x102b4",
+        "0x102d8",
+        "0x104a4"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": "DRAM / DCS init",
+      "context_status": "binary_line_text",
+      "line_markers": [
+        {
+          "line": 530,
+          "offset": "0xdc6c",
+          "interpretation": "SDRAM vendor ID and revision identifiers"
+        },
+        {
+          "line": 532,
+          "offset": "0xdcb0",
+          "interpretation": "SDRAM width, density and type"
+        },
+        {
+          "line": 533,
+          "offset": "0xdcf8",
+          "interpretation": "SDRAM density converted to Gbit"
+        },
+        {
+          "line": 534,
+          "offset": "0xdd2c",
+          "interpretation": "SDRAM device information"
+        },
+        {
+          "line": 662,
+          "offset": "0xe234",
+          "interpretation": "DCS init library for iBoot SoC"
+        },
+        {
+          "line": 670,
+          "offset": "0xe280",
+          "interpretation": "Chip ID, revision, DCS count, rank"
+        },
+        {
+          "line": 677,
+          "offset": "0xe344",
+          "interpretation": "DCS channel mask"
+        },
+        {
+          "line": 683,
+          "offset": "0xe388",
+          "interpretation": "DCS swizzle mask"
+        },
+        {
+          "line": 686,
+          "offset": "0xe3cc",
+          "interpretation": "Memory init phase and version"
+        }
+      ]
+    },
+    {
+      "hash": "4b60624a203322c",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x65154",
+        "0x65508",
+        "0x659b0",
+        "0x65a88"
+      ],
+      "source_path": "platform/t8150/dcs_v3/dcs_misc.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "2d7453093a38c72",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x6747c",
+        "0x67510"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": "DRAM / DCS hardware zeroization",
+      "context_status": "binary_line_text",
+      "line_markers": [
+        {
+          "line": 266,
+          "offset": "0x66e84",
+          "interpretation": "APF filter enabled before DCS PIO accesses"
+        },
+        {
+          "line": 283,
+          "offset": "0x66f28",
+          "interpretation": "DCS hardware zeroization begin"
+        },
+        {
+          "line": 321,
+          "offset": "0x6712c",
+          "interpretation": "Warning not to access DCS registers or DRAM during zeroization"
+        },
+        {
+          "line": 98,
+          "offset": "0x672f8",
+          "interpretation": "Zeroization interrupt received"
+        },
+        {
+          "line": 330,
+          "offset": "0x67190",
+          "interpretation": "DCS hardware zeroization complete"
+        },
+        {
+          "line": 351,
+          "offset": "0x671f8",
+          "interpretation": "APF filter disabled"
+        }
+      ]
+    },
+    {
+      "hash": "9dd7a41e3b2bbad",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x13acd4",
+        "0x13ae78"
+      ],
+      "source_path": "lib/handoff/handoff.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "eaa42379f549cbe",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x9680c",
+        "0x96f80"
+      ],
+      "source_path": "sys/debug.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "89994699affdef",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1492b0",
+        "0x1492c4"
+      ],
+      "source_path": "lib/manifest_handoff/manifest_handoff.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "2dd8c1020331acc",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x73d10"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": "DCS / AMCC memory-controller region",
+      "context_status": "binary_context_only",
+      "line_markers": []
+    },
+    {
+      "hash": "8d3ff3cd3759614",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1b6384",
+        "0x1b6b34",
+        "0x1b6d68",
+        "0x1baa7c",
+        "0x1baa90"
+      ],
+      "source_path": "lib/rtbuddy/rtbuddy.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 632,
+          "offset": "0x1b6b44",
+          "interpretation": "RTBuddy operation entry marker"
+        },
+        {
+          "line": 644,
+          "offset": "0x1b6b84",
+          "interpretation": "Zero-return branch of called routine; success candidate in this specific path"
+        }
+      ]
+    },
+    {
+      "hash": "9eede9007e56bd4",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1a32e0",
+        "0x1a35b8",
+        "0x1a38d0",
+        "0x1a38f8"
+      ],
+      "source_path": "proclets/blockdev/impl/flash_spi_nand/spi_nand.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "1acdcc3cfc5dd2e",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0xccb0"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "11a12b6063c71bb",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0xb0ec",
+        "0xbcd4",
+        "0xc6fc",
+        "0xc8a0"
+      ],
+      "source_path": "drivers/apple/ans2/ans2.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "78faf5021313e82",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x150734",
+        "0x1509cc",
+        "0x150bf4",
+        "0x150c3c"
+      ],
+      "source_path": "lib/nvram/xnu_nvram/xnu_nvram.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "e62f453327738a",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x14f418",
+        "0x14f580",
+        "0x1501fc"
+      ],
+      "source_path": "lib/nvram/nvram_vars/nvram_vars.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "9526cec925bde03",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1555ec",
+        "0x1560e8",
+        "0x15630c",
+        "0x156334",
+        "0x156390",
+        "0x15640c"
+      ],
+      "source_path": "lib/paniclog_v2/paniclog.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "852d9777685f7a3",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x188b04"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "6e26078e119d4f2",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1852f4",
+        "0x187544",
+        "0x187570"
+      ],
+      "source_path": "lib/syscfg/format/syscfg_fdr/syscfg_fdr.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "175500fb999e158",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x10bab4",
+        "0x10bb14",
+        "0x10bbf4"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "e3119da927ae88f",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x127764",
+        "0x12798c"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": "Power / SPMI-adjacent code region",
+      "context_status": "binary_context_only",
+      "line_markers": []
+    },
+    {
+      "hash": "af714dbce4d39c3",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x210b0",
+        "0x2192c",
+        "0x21d50"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "4205a3329fb8d20",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x12db10",
+        "0x12db54",
+        "0x12db98",
+        "0x12dc24",
+        "0x12dc4c"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "956d543d057efe0",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x140d04",
+        "0x140d18"
+      ],
+      "source_path": "lib/kvs/kvs.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "cf04bf97efcfb5e",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1af7d4",
+        "0x1b4b14",
+        "0x1b4bd0",
+        "0x1b4c0c"
+      ],
+      "source_path": "drivers/apple/display_dcp/display_dcp.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 433,
+          "offset": "0x1b2aa0",
+          "interpretation": "DCP routine null/false branch; returns 0; exact operation not identified"
+        }
+      ]
+    },
+    {
+      "hash": "ea2ca38ea8bfa82",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x117e2c",
+        "0x117e9c"
+      ],
+      "source_path": "drivers/apple/dcp/dcp_interface.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "512c95ca32b73b5",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x98d9c",
+        "0x9a508",
+        "0x9aaa8",
+        "0x9ad18",
+        "0x9b3a4",
+        "0x9bde4",
+        "0x9be90"
+      ],
+      "source_path": "target/iphone18/init.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "a3ca66f2d546829",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x120920",
+        "0x1215b8",
+        "0x1215e4",
+        "0x12165c"
+      ],
+      "source_path": "drivers/apple/smc/smc.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "503b7933ad51055",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0xfe4d0",
+        "0xff7bc",
+        "0x1019ec",
+        "0x101af0"
+      ],
+      "source_path": null,
+      "source_path_status": "unknown",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "3974bfd3d441da3",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x40c0",
+        "0x45ec",
+        "0x4f20",
+        "0x50bc",
+        "0x52c4"
+      ],
+      "source_path": "apps/iBoot/main.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "3b9107561aef41e",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x103d04",
+        "0x103f50",
+        "0x1042e0",
+        "0x105104"
+      ],
+      "source_path": "proclets/fs/apfs/apfs_fs.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "a3a3143604d1cbe",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x22c44",
+        "0x25eec",
+        "0x25f7c"
+      ],
+      "source_path": "lib/image/image4/image4_wrapper.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "12fee2c9d9c358a",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x13b434",
+        "0x13be4c"
+      ],
+      "source_path": "lib/himem/himem.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "62039c63193986a",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x17f418",
+        "0x17f494"
+      ],
+      "source_path": "lib/sepfw/sepfirmware.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "1a618789140ad84",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1bdfb4",
+        "0x1be194"
+      ],
+      "source_path": "lib/rtbuddy/rtkit_firmware.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "f98a260f9fdbdec",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x26290",
+        "0x28840",
+        "0x28860",
+        "0x28a68",
+        "0x28d9c",
+        "0x28fb4",
+        "0x29278",
+        "0x29394",
+        "0x29670",
+        "0x299fc"
+      ],
+      "source_path": "lib/kernelcache/dt.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "a60aa294185a059",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x183e30",
+        "0x184d48",
+        "0x184d74"
+      ],
+      "source_path": "lib/syscfg/syscfg.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "490dd6a1de0c147",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1aee68",
+        "0x1aef94",
+        "0x1af1c8"
+      ],
+      "source_path": "sys/breadcrumbs.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "3126e7152a6b845",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x10da30",
+        "0x10f7b8",
+        "0x10f918"
+      ],
+      "source_path": "drivers/apple/dart/dart.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "b0296e4c19539a0",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x137100",
+        "0x13759c",
+        "0x1378dc"
+      ],
+      "source_path": "lib/gfx/gfx.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "3a2af965d49e02c",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x106008",
+        "0x10615c"
+      ],
+      "source_path": "drivers/als_eeprom/als_gen_eeprom/als_gen_eeprom.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "3bdace14b1a9a68",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x2a53c",
+        "0x2b9f4",
+        "0x2de7c",
+        "0x30b14",
+        "0x30bbc",
+        "0x30c2c"
+      ],
+      "source_path": "lib/kernelcache/kernelcache.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 3944,
+          "offset": "0x2cb0c",
+          "interpretation": "Kernelcache code log point"
+        },
+        {
+          "line": 3496,
+          "offset": "0x2f2fc",
+          "interpretation": "Kernelcache code log point"
+        }
+      ]
+    },
+    {
+      "hash": "7ab90c923dae682",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x1114",
+        "0x1278",
+        "0x1414",
+        "0x1708",
+        "0x273c",
+        "0x28bc",
+        "0x2968",
+        "0x2988"
+      ],
+      "source_path": "apps/iBoot/boot.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": [
+        {
+          "line": 1355,
+          "offset": "0x11dc",
+          "interpretation": "iBoot boot code log point"
+        }
+      ]
+    },
+    {
+      "hash": "78b649d8c2472a1",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x108e24",
+        "0x109a78"
+      ],
+      "source_path": "drivers/apple/aop/gapf.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    },
+    {
+      "hash": "c8fcb951d0b2a99",
+      "binary_present": true,
+      "hash_load_offsets": [
+        "0x106420",
+        "0x106484"
+      ],
+      "source_path": "drivers/apple/acc/acc.c",
+      "source_path_status": "external_reference",
+      "subsystem_context": null,
+      "context_status": null,
+      "line_markers": []
+    }
+  ]
+}
