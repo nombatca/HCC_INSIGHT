@@ -39,5 +39,13 @@ assert "CPID:8150" in air_text
 assert 'strcmp(bcode, "23ap") == 0' in source
 assert 'model = "iPhone Air"' in source
 assert 'model = "iPhone 17 series"' in source
+for board, model in (
+    ("v57ap", "iPhone 17"),
+    ("v53ap", "iPhone 17 Pro"),
+    ("v54ap", "iPhone 17 Pro Max"),
+    ("v159ap", "iPhone 17e"),
+):
+    assert f'strcmp(boardFull, "{board}") == 0' in source
+    assert f'model = "{model}"' in source
 
-print("PASS: iBoot SD runtime database wiring and D94AP replay fixture")
+print("PASS: iBoot SD runtime database wiring and D94/D23/V53/V54/V57/V159 replay fixture")

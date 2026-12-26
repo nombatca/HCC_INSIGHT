@@ -665,8 +665,22 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
     const bool isApple = (strstr(log, "iBoot") != nullptr) &&
                          (strstr(log, "serial output") || strstr(log, "iBoot for"));
     if (isApple) {
-        char bcode[16] = "", cpid[12] = "", ecid[24] = "", serial[20] = "", btag[32] = "", batt[12] = "";
-        copyAfter(log, "(d", ')', bcode, sizeof(bcode));      // vd "83ap" -> model d83ap
+        char boardFull[16] = "", bcode[16] = "", cpid[12] = "", ecid[24] = "", serial[20] = "", btag[32] = "", batt[12] = "";
+        copyAfter(log, "(d", ')', bcode, sizeof(bcode));      // fallback for legacy dXXap logs
+        // iPhone 17 boards use VxxAP and V159AP; extract the complete BoardConfig, not only dXXap.
+        const char *boardOpen = strchr(log, '(');
+        if (boardOpen != nullptr && boardOpen[1] != '\0') {
+            char candidate[16];
+            copyAfter(log, "(", ')', candidate, sizeof(candidate));
+            if (candidate[0] == 'd' || candidate[0] == 'D' ||
+                candidate[0] == 'v' || candidate[0] == 'V') {
+                copyAfter(log, "(", ')', boardFull, sizeof(boardFull));
+                if (boardFull[0] == 'd' || boardFull[0] == 'D' ||
+                    boardFull[0] == 'v' || boardFull[0] == 'V') {
+                    snprintf(bcode, sizeof(bcode), "%s", boardFull + 1);
+                }
+            }
+        }
         copyAfter(log, "CPID:", ' ', cpid, sizeof(cpid));     // vd "8130"
         copyAfter(log, "ECID:", ' ', ecid, sizeof(ecid));
         copyAfter(log, "SRNM:[", ']', serial, sizeof(serial));
@@ -681,6 +695,14 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(cpid, "8101") == 0) chip = "A14 Bionic";
         else if (strcmp(cpid, "8140") == 0) chip = "A18 Pro";   // d93ap/d94ap (16 Pro/Pro Max)
         else if (strcmp(cpid, "8150") == 0) chip = "A19 family";
+        if (strcmp(boardFull, "d23ap") == 0 || strcmp(boardFull, "D23AP") == 0 ||
+            strcmp(boardFull, "v53ap") == 0 || strcmp(boardFull, "V53AP") == 0 ||
+            strcmp(boardFull, "v54ap") == 0 || strcmp(boardFull, "V54AP") == 0) {
+            chip = "A19 Pro";
+        } else if (strcmp(boardFull, "v57ap") == 0 || strcmp(boardFull, "V57AP") == 0 ||
+                   strcmp(boardFull, "v159ap") == 0 || strcmp(boardFull, "V159AP") == 0) {
+            chip = "A19";
+        }
 
         // Model theo mã bo (best-effort; luôn kèm mã gốc để kỹ thuật tự kiểm)
         const char *model = "";
@@ -693,6 +715,10 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(bcode, "93ap") == 0) model = "iPhone 16 Pro";
         else if (strcmp(bcode, "94ap") == 0) model = "iPhone 16 Pro Max";
         else if (strcmp(bcode, "23ap") == 0) model = "iPhone Air";
+        else if (strcmp(boardFull, "v57ap") == 0 || strcmp(boardFull, "V57AP") == 0) model = "iPhone 17";
+        else if (strcmp(boardFull, "v53ap") == 0 || strcmp(boardFull, "V53AP") == 0) model = "iPhone 17 Pro";
+        else if (strcmp(boardFull, "v54ap") == 0 || strcmp(boardFull, "V54AP") == 0) model = "iPhone 17 Pro Max";
+        else if (strcmp(boardFull, "v159ap") == 0 || strcmp(boardFull, "V159AP") == 0) model = "iPhone 17e";
         else if (strcmp(cpid, "8150") == 0) model = "iPhone 17 series";
 
         const bool started = strstr(log, "Start of iBoot serial output") || strstr(log, "iBoot for");
@@ -707,8 +733,11 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
                            strstr(log, "watchdog") || (apCrash != nullptr);
         const bool aCut = truncated || !started;
 
-        if (model[0]) snprintf(r.title, sizeof(r.title), "%s - %s (d%s)", model, chip, bcode);
-        else snprintf(r.title, sizeof(r.title), "iPhone AP d%s - %s", bcode[0] ? bcode : "?", chip);
+        if (model[0]) snprintf(r.title, sizeof(r.title), "%s - %s (%s)",
+                               model, chip,
+                               boardFull[0] ? boardFull : (bcode[0] ? bcode : "?"));
+        else snprintf(r.title, sizeof(r.title), "iPhone AP %s - %s",
+                      boardFull[0] ? boardFull : (bcode[0] ? bcode : "?"), chip);
 
         if (panic) {
             r.vstate = ST_FAIL;
@@ -730,8 +759,9 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
 
         // ----- Nhận dạng máy -----
         snprintf(det, sizeof(det),
-                 "Model: %s\nMã bo: d%s   Chip: %s (CPID %s)\nECID: %s\nSerial: %s\niBoot build: %s",
-                 model[0] ? model : "(theo mã bo)", bcode[0] ? bcode : "?", chip, cpid[0] ? cpid : "?",
+                 "Model: %s\nMã bo: %s   Chip: %s (CPID %s)\nECID: %s\nSerial: %s\niBoot build: %s",
+                 model[0] ? model : "(theo mã bo)",
+                 boardFull[0] ? boardFull : (bcode[0] ? bcode : "?"), chip, cpid[0] ? cpid : "?",
                  ecid[0] ? ecid : "?", serial[0] ? serial : "?", btag[0] ? btag : "?");
         addRow(r, "Nhận dạng máy", model[0] ? ST_PASS : ST_GRAY,
                model[0] ? model : (bcode[0] ? bcode : "?"), det);
