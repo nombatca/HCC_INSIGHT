@@ -28,4 +28,16 @@ assert "mBoot-20457.62.1" in text
 assert "Board 0xe (d94ap)/Rev 0xf" in text
 assert "d6d8d5372d7850a:40" in text
 
+air_log = Path(
+    "/Users/hcctrainning/.copilot/workspaces/"
+    "c481f1d5-4d9b-4fdb-9d87-1554fd6ea7f7/attachments/"
+    "1a6c7183-0794-492d-8f3b-e747b0162104-bblog_010.txt"
+)
+air_text = air_log.read_text(encoding="utf-8", errors="replace")
+assert "Board 0xa (d23ap)/Rev 0xf" in air_text
+assert "CPID:8150" in air_text
+assert 'strcmp(bcode, "23ap") == 0' in source
+assert 'model = "iPhone Air"' in source
+assert 'model = "iPhone 17 series"' in source
+
 print("PASS: iBoot SD runtime database wiring and D94AP replay fixture")

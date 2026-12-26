@@ -680,7 +680,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(cpid, "8110") == 0) chip = "A15 Bionic";
         else if (strcmp(cpid, "8101") == 0) chip = "A14 Bionic";
         else if (strcmp(cpid, "8140") == 0) chip = "A18 Pro";   // d93ap/d94ap (16 Pro/Pro Max)
-        else if (strcmp(cpid, "8150") == 0) chip = "A19 Pro";
+        else if (strcmp(cpid, "8150") == 0) chip = "A19 family";
 
         // Model theo mã bo (best-effort; luôn kèm mã gốc để kỹ thuật tự kiểm)
         const char *model = "";
@@ -692,6 +692,8 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(bcode, "74ap") == 0) model = "iPhone 14 Pro Max";
         else if (strcmp(bcode, "93ap") == 0) model = "iPhone 16 Pro";
         else if (strcmp(bcode, "94ap") == 0) model = "iPhone 16 Pro Max";
+        else if (strcmp(bcode, "23ap") == 0) model = "iPhone Air";
+        else if (strcmp(cpid, "8150") == 0) model = "iPhone 17 series";
 
         const bool started = strstr(log, "Start of iBoot serial output") || strstr(log, "iBoot for");
         const bool ended = strstr(log, "End of iBoot serial output") != nullptr;
