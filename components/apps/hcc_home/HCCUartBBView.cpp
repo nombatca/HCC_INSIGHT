@@ -451,6 +451,7 @@ const ApHash kApHash[] = {
 };
 
 static std::unordered_map<std::string, std::string> sDynamicIbootNames;
+static bool sIbootDbFromSd = false;
 struct IbootDbEntry {
     const char *name;
     const char *confidence;
@@ -489,6 +490,7 @@ static void loadIbootVerifiedDb()
 {
     ensureIbootVerifiedFallback();
     sDynamicIbootNames.clear();
+    sIbootDbFromSd = false;
     std::string json;
     if (!HCCPanicStorage::readFile("iboot/trace/iboot_verified_db.json", json)) {
         HCCPanicStorage::ensureDir("iboot/trace");
@@ -511,6 +513,7 @@ static void loadIbootVerifiedDb()
     }
     cJSON *root = cJSON_Parse(json.c_str());
     if (!root) return;
+    sIbootDbFromSd = true;
 
     cJSON *items = cJSON_IsArray(root)
                        ? root
@@ -794,6 +797,65 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
                      ended ? "Boot tới cuối bình thường -> điểm dừng chỉ là chat coprocessor, KHÔNG phải lỗi."
                            : "Nếu máy lỗi: 'điểm dừng cuối' thường là KHỐI CHẾT (vd DDR/NAND/màn/SEP/USB).");
             addRow(r, "Giải mã hash (điểm dừng)", ST_GRAY, apStop[0] ? apStop : "(không rõ)", det);
+        }
+
+        // Giao thức/phần cứng được suy trực tiếp từ hash đã map + ký hiệu trong log.
+        // Không suy opcode/ACK/NACK/địa chỉ thanh ghi từ log iBoot.
+        {
+            char proto[192] = "";
+            int pn = 0;
+            const char *tokens[][2] = {
+                {"I2C", "I2C"},
+                {"SPMI", "SPMI"},
+                {"SMC", "SMC/PMIC"},
+                {"PMIC", "PMIC"},
+                {"DRAM", "DCS/DRAM"},
+                {"DCS", "DCS/DRAM"},
+                {"NAND", "NAND/ANS"},
+                {"ANS", "ANS/NAND"},
+                {"SPI", "SPI-NOR"},
+                {"NOR", "SPI-NOR"},
+                {"DCP", "DCP/màn"},
+                {"MIPI", "MIPI/DCP"},
+                {"RTKIT", "RTKit/AOP"},
+                {"RTBuddy", "RTBuddy/AOP"},
+                {"AOP", "AOP"},
+                {"USB", "USB/DFU"},
+                {"UART", "UART"},
+                {"GPIO", "GPIO"},
+            };
+            for (int i = 0; i < (int)(sizeof(tokens) / sizeof(tokens[0])); ++i) {
+                const bool byGroup =
+                    (strcmp(tokens[i][0], "I2C") == 0 && apGC[AG_I2C] > 0) ||
+                    (strcmp(tokens[i][0], "SPMI") == 0 && apGC[AG_SMC] > 0) ||
+                    (strcmp(tokens[i][0], "SMC") == 0 && apGC[AG_SMC] > 0) ||
+                    (strcmp(tokens[i][0], "PMIC") == 0 && apGC[AG_SMC] > 0) ||
+                    (strcmp(tokens[i][0], "DRAM") == 0 && apGC[AG_DRAM] > 0) ||
+                    (strcmp(tokens[i][0], "DCS") == 0 && apGC[AG_DRAM] > 0) ||
+                    (strcmp(tokens[i][0], "NAND") == 0 && apGC[AG_NAND] > 0) ||
+                    (strcmp(tokens[i][0], "ANS") == 0 && apGC[AG_NAND] > 0) ||
+                    (strcmp(tokens[i][0], "DCP") == 0 && apGC[AG_DISP] > 0) ||
+                    (strcmp(tokens[i][0], "MIPI") == 0 && apGC[AG_DISP] > 0) ||
+                    (strcmp(tokens[i][0], "RTKIT") == 0 && apGC[AG_AOP] > 0) ||
+                    (strcmp(tokens[i][0], "AOP") == 0 && apGC[AG_AOP] > 0);
+                bool inLog = strstr(log, tokens[i][0]) != nullptr;
+                if (!byGroup && !inLog) continue;
+                if (strstr(proto, tokens[i][1])) continue;
+                pn += snprintf(proto + pn, sizeof(proto) - pn, "%s%s",
+                               pn ? ", " : "", tokens[i][1]);
+                if (pn >= (int)sizeof(proto) - 24) break;
+            }
+            const bool hasProtocol = proto[0] != '\0';
+            snprintf(det, sizeof(det),
+                     "Giao thức/bus có trace trong iBoot: %s\n"
+                     "Nguồn mapping: %s\n"
+                     "Mức xác nhận: %s\n"
+                     "Chưa có opcode, ACK/NACK, địa chỉ register hoặc giá trị thanh ghi từ log iBoot.",
+                     hasProtocol ? proto : "chưa rõ",
+                     sIbootDbFromSd ? "SD iboot/trace/iboot_verified_db.json" : "bảng fallback nhúng",
+                     hasProtocol ? "Xanh - trace khối liên quan đã được phân loại" : "Xám - chưa có trace giao thức");
+            addRow(r, "Giao thức / bus", hasProtocol ? ST_PASS : ST_GRAY,
+                   hasProtocol ? proto : "chưa rõ", det);
         }
 
         // ----- TIẾN TRÌNH BOOT (theo giai đoạn, có thứ tự) -----
