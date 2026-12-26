@@ -451,12 +451,64 @@ const ApHash kApHash[] = {
 };
 
 static std::unordered_map<std::string, std::string> sDynamicIbootNames;
+struct IbootDbEntry {
+    const char *name;
+    const char *confidence;
+};
+static std::unordered_map<std::string, IbootDbEntry> sIbootVerifiedFallback;
+
+static void ensureIbootVerifiedFallback()
+{
+    if (!sIbootVerifiedFallback.empty()) return;
+    sIbootVerifiedFallback = {
+        {"3974bfd3d441da3", {"iBoot main", "VERIFIED"}},
+        {"84495494ba4a5a5", {"AOP mailbox/coprocessor", "VERIFIED"}},
+        {"cf04bf97efcfb5e", {"màn/panel init+poll", "VERIFIED"}},
+        {"970995cadb21431", {"DCS/DRAM", "VERIFIED"}},
+        {"89994699affdef", {"manifest_handoff", "VERIFIED"}},
+        {"62039c63193986a", {"SEP firmware", "VERIFIED"}},
+        {"7ab90c923dae682", {"boot kernel", "VERIFIED"}},
+        {"11a12b6063c71bb", {"NAND ANS2", "VERIFIED"}},
+        {"d8a4ba2885027aa", {"PMIC Apple", "VERIFIED"}},
+        {"a3ca66f2d546829", {"SMC", "HIGH"}},
+        {"8d3ff3cd3759614", {"RTKit coprocessor", "HIGH"}},
+        {"382b60ab9c8d005", {"DRAM MCU", "HIGH"}},
+        {"4fbf8fe65e3b7c6", {"PMIC Dialog", "HIGH"}},
+        {"e51893b627f0e6e", {"power", "HIGH"}},
+        {"b5255f381ca81f9", {"SMC nguồn", "HIGH"}},
+        {"af714dbce4d39c3", {"nvram/env", "MEDIUM"}},
+        {"d6d8d5372d7850a", {"I2C bus", "MEDIUM"}},
+        {"6e26078e119d4f2", {"image4/trust", "MEDIUM"}},
+        {"3d8efc6452c6cc3", {"kernel/macho", "MEDIUM"}},
+        {"490dd6a1de0c147", {"boot breadcrumbs", "MEDIUM"}},
+        {"956d543d057efe0", {"helper kiểm size", "MEDIUM"}},
+    };
+}
 
 static void loadIbootVerifiedDb()
 {
+    ensureIbootVerifiedFallback();
     sDynamicIbootNames.clear();
     std::string json;
-    if (!HCCPanicStorage::readFile("iboot/trace/iboot_verified_db.json", json)) return;
+    if (!HCCPanicStorage::readFile("iboot/trace/iboot_verified_db.json", json)) {
+        HCCPanicStorage::ensureDir("iboot/trace");
+        cJSON *fallback = cJSON_CreateArray();
+        for (const auto &entry : sIbootVerifiedFallback) {
+            cJSON *item = cJSON_CreateObject();
+            cJSON_AddStringToObject(item, "trace_id", entry.first.c_str());
+            cJSON_AddStringToObject(item, "description_vi", entry.second.name);
+            cJSON_AddStringToObject(item, "confidence", entry.second.confidence);
+            cJSON_AddItemToArray(fallback, item);
+        }
+        char *printed = cJSON_PrintUnformatted(fallback);
+        cJSON_Delete(fallback);
+        if (printed) {
+            HCCPanicStorage::writeFile("iboot/trace/iboot_verified_db.json",
+                                      printed, strlen(printed));
+            cJSON_free(printed);
+        }
+        return;
+    }
     cJSON *root = cJSON_Parse(json.c_str());
     if (!root) return;
 
@@ -491,6 +543,9 @@ const char *apHashName(const char *h, int len)
         std::string key(h, len);
         auto found = sDynamicIbootNames.find(key);
         if (found != sDynamicIbootNames.end()) return found->second.c_str();
+        ensureIbootVerifiedFallback();
+        auto fallback = sIbootVerifiedFallback.find(key);
+        if (fallback != sIbootVerifiedFallback.end()) return fallback->second.name;
     }
     for (const ApHash &e : kApHash)
         if ((int)strlen(e.h) == len && strncmp(e.h, h, len) == 0) return e.name;
@@ -673,7 +728,8 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
                  "Model: %s\nMã bo: d%s   Chip: %s (CPID %s)\nECID: %s\nSerial: %s\niBoot build: %s",
                  model[0] ? model : "(theo mã bo)", bcode[0] ? bcode : "?", chip, cpid[0] ? cpid : "?",
                  ecid[0] ? ecid : "?", serial[0] ? serial : "?", btag[0] ? btag : "?");
-        addRow(r, "Nhận dạng máy", ST_GRAY, model[0] ? model : (bcode[0] ? bcode : "?"), det);
+        addRow(r, "Nhận dạng máy", model[0] ? ST_PASS : ST_GRAY,
+               model[0] ? model : (bcode[0] ? bcode : "?"), det);
 
         // ----- Nguồn / Pin -----
         if (batt[0]) {
