@@ -695,6 +695,7 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(cpid, "8101") == 0) chip = "A14 Bionic";
         else if (strcmp(cpid, "8140") == 0) chip = "A18 Pro";   // d93ap/d94ap (16 Pro/Pro Max)
         else if (strcmp(cpid, "8150") == 0) chip = "A19 family";
+        else if (strcmp(cpid, "8160") == 0) chip = "A20 family";
         if (strcmp(boardFull, "d23ap") == 0 || strcmp(boardFull, "D23AP") == 0 ||
             strcmp(boardFull, "v53ap") == 0 || strcmp(boardFull, "V53AP") == 0 ||
             strcmp(boardFull, "v54ap") == 0 || strcmp(boardFull, "V54AP") == 0) {
@@ -702,6 +703,11 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         } else if (strcmp(boardFull, "v57ap") == 0 || strcmp(boardFull, "V57AP") == 0 ||
                    strcmp(boardFull, "v159ap") == 0 || strcmp(boardFull, "V159AP") == 0) {
             chip = "A19";
+        } else if (strcmp(boardFull, "v63ap") == 0 || strcmp(boardFull, "V63AP") == 0 ||
+                   strcmp(boardFull, "v64ap") == 0 || strcmp(boardFull, "V64AP") == 0 ||
+                   strcmp(boardFull, "v64sap") == 0 || strcmp(boardFull, "V64sAP") == 0 ||
+                   strcmp(boardFull, "v68ap") == 0 || strcmp(boardFull, "V68AP") == 0) {
+            chip = "A20 Pro";
         }
 
         // Model theo mã bo (best-effort; luôn kèm mã gốc để kỹ thuật tự kiểm)
@@ -719,7 +725,15 @@ void buildReport(const char *log, bool truncated, DiagReport &r)
         else if (strcmp(boardFull, "v53ap") == 0 || strcmp(boardFull, "V53AP") == 0) model = "iPhone 17 Pro";
         else if (strcmp(boardFull, "v54ap") == 0 || strcmp(boardFull, "V54AP") == 0) model = "iPhone 17 Pro Max";
         else if (strcmp(boardFull, "v159ap") == 0 || strcmp(boardFull, "V159AP") == 0) model = "iPhone 17e";
+        else if (strcmp(boardFull, "v63ap") == 0 || strcmp(boardFull, "V63AP") == 0) model = "iPhone 18 Pro";
+        else if (strcmp(boardFull, "v64ap") == 0 || strcmp(boardFull, "V64AP") == 0) model = "iPhone 18 Pro Max";
+        else if (strcmp(boardFull, "v64sap") == 0 || strcmp(boardFull, "V64sAP") == 0) model = "iPhone 18 Pro Max";
+        else if (strcmp(boardFull, "v68ap") == 0 || strcmp(boardFull, "V68AP") == 0) model = "iPhone Duo";
+        else if (strstr(log, "iPhone19,1") != nullptr) model = "iPhone 18";
+        else if (strstr(log, "iPhone19,5") != nullptr) model = "iPhone 18e";
+        else if (strstr(log, "iPhone19,6") != nullptr) model = "iPhone Air 2";
         else if (strcmp(cpid, "8150") == 0) model = "iPhone 17 series";
+        else if (strcmp(cpid, "8160") == 0) model = "iPhone 18 series";
 
         const bool started = strstr(log, "Start of iBoot serial output") || strstr(log, "iBoot for");
         const bool ended = strstr(log, "End of iBoot serial output") != nullptr;

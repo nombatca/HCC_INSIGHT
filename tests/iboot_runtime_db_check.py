@@ -48,4 +48,18 @@ for board, model in (
     assert f'strcmp(boardFull, "{board}") == 0' in source
     assert f'model = "{model}"' in source
 
-print("PASS: iBoot SD runtime database wiring and D94/D23/V53/V54/V57/V159 replay fixture")
+for board, model in (
+    ("v63ap", "iPhone 18 Pro"),
+    ("v64ap", "iPhone 18 Pro Max"),
+    ("v64sap", "iPhone 18 Pro Max"),
+    ("v68ap", "iPhone Duo"),
+):
+    assert f'strcmp(boardFull, "{board}") == 0' in source
+    assert f'model = "{model}"' in source
+assert 'strcmp(cpid, "8160") == 0' in source
+assert 'model = "iPhone 18 series"' in source
+assert 'model = "iPhone 18"' in source
+assert 'model = "iPhone 18e"' in source
+assert 'model = "iPhone Air 2"' in source
+
+print("PASS: iBoot SD runtime database wiring and iPhone 17/18 replay fixture")
