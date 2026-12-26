@@ -8,6 +8,7 @@
 #include "esp_efuse_table.h"
 #include "esp_log.h"
 #include "esp_timer.h"
+#include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "hcc_cores.h"
@@ -31,6 +32,8 @@ tinyusb_msc_storage_handle_t s_storage = nullptr;
 bool s_tinyusb_installed = false;
 bool s_msc_driver_installed = false;
 bool s_phy_swapped = false;
+int s_phy_hw_sel = 0;
+int s_phy_sel = 0;
 char s_phy_note[192] = "";
 char s_last_crash[96] = "";
 
@@ -64,6 +67,13 @@ const char *stepName(uint8_t step)
 void setError(const char *msg, esp_err_t err)
 {
     snprintf(s_error, sizeof(s_error), "%s (%s)", msg, esp_err_to_name(err));
+    if (err == ESP_ERR_NO_MEM) {
+        char heap[96];
+        snprintf(heap, sizeof(heap), " DMA free=%u largest=%u",
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
+        strncat(s_error, heap, sizeof(s_error) - strlen(s_error) - 1);
+    }
     ESP_LOGE(TAG, "%s", s_error);
 }
 
@@ -102,6 +112,8 @@ bool swapPhy(bool otg_on_type_c)
     if (!otg_on_type_c) {
         setPhyBits(0, 0);  // mặc định lúc khởi động
         s_phy_swapped = false;
+        s_phy_hw_sel = 0;
+        s_phy_sel = 0;
         ESP_LOGI(TAG, "PHY: mặc định (Type-C = Serial/JTAG)");
         return true;
     }
@@ -112,6 +124,8 @@ bool swapPhy(bool otg_on_type_c)
         // Chưa cắm máy tính (hoặc không có SOF): không kiểm chứng được, dùng cách theo chú thích.
         setPhyBits(1, want);
         s_phy_swapped = true;
+        s_phy_hw_sel = 1;
+        s_phy_sel = want;
         snprintf(s_phy_note, sizeof(s_phy_note), "eFuse=%d, sw_hw=1 sel=%d (cổng USB chip chưa có máy tính lúc bật; int_raw=%08lx frame=%lu)",
                  efuse_sel ? 1 : 0, want, (unsigned long)USB_SERIAL_JTAG.int_raw.val,
                  (unsigned long)(USB_SERIAL_JTAG.fram_num.val & 0x7FF));
@@ -125,6 +139,8 @@ bool swapPhy(bool otg_on_type_c)
         ESP_LOGI(TAG, "PHY thử sw_hw=%d sel=%d -> Serial/JTAG %s Type-C", c[0], c[1], still ? "VẪN ở" : "đã nhả");
         if (!still) {
             s_phy_swapped = true;
+            s_phy_hw_sel = c[0];
+            s_phy_sel = c[1];
             snprintf(s_phy_note, sizeof(s_phy_note), "eFuse=%d, sw_hw=%d sel=%d (Type-C đã chuyển)",
                      efuse_sel ? 1 : 0, c[0], c[1]);
             return true;
@@ -132,6 +148,8 @@ bool swapPhy(bool otg_on_type_c)
     }
     setPhyBits(0, 0);
     s_phy_swapped = false;
+    s_phy_hw_sel = 0;
+    s_phy_sel = 0;
     snprintf(s_phy_note, sizeof(s_phy_note), "eFuse=%d: không tổ hợp nào chuyển được Type-C", efuse_sel ? 1 : 0);
     ESP_LOGE(TAG, "PHY: %s", s_phy_note);
     return false;
@@ -256,6 +274,11 @@ void doStart()
         return;
     }
     s_tinyusb_installed = true;
+    // tinyusb_driver_install() may initialize the USB PHY after swapPhy(). Reapply the
+    // selected software mux so the OTG FS peripheral stays routed to the board Type-C port.
+    if (s_phy_swapped) {
+        setPhyBits(s_phy_hw_sel, s_phy_sel);
+    }
     breadcrumb(0);
     s_state = State::Ready;
     ESP_LOGI(TAG, "USB DISK bật: thẻ %u MB", (unsigned)s_capacity_mb);

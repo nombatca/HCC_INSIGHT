@@ -109,3 +109,5 @@ CONFIG_HCC_RFFE_SDATA_GPIO=3
 # DIR mach chuyen muc dual-mode (LVC1T45) de SCAN qua level shifter: DIR_SCLK=GPIO4, DIR_SDATA=GPIO5
 CONFIG_HCC_RFFE_DIR_SCLK_GPIO=4
 CONFIG_HCC_RFFE_DIR_SDATA_GPIO=5
+# USB Mass Storage uses 512-byte SD sectors; 2048-byte buffers fit the P4 DMA pool.
+CONFIG_TINYUSB_MSC_BUFSIZE=2048
