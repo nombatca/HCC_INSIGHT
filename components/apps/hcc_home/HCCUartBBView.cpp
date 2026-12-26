@@ -8,7 +8,12 @@
 #include "HCCEeprom.hpp"   // saveBufferToSd (lưu log ra thẻ SD)
 #include "HCCLayout.hpp"
 #include "HCCUartBB.hpp"
+#include "HCCPanicStorage.hpp"
 #include "bsp/esp32_p4_wifi6_touch_lcd_7b.h"  // BSP_SD_MOUNT_POINT
+#include "cJSON.h"
+
+#include <string>
+#include <unordered_map>
 
 namespace HCCUartBBView {
 
@@ -445,8 +450,48 @@ const ApHash kApHash[] = {
     {"4017cc8f697059e", "!HALT"}, {"6ce7fa4a7965371", "!exception handler"},
 };
 
+static std::unordered_map<std::string, std::string> sDynamicIbootNames;
+
+static void loadIbootVerifiedDb()
+{
+    sDynamicIbootNames.clear();
+    std::string json;
+    if (!HCCPanicStorage::readFile("iboot/trace/iboot_verified_db.json", json)) return;
+    cJSON *root = cJSON_Parse(json.c_str());
+    if (!root) return;
+
+    cJSON *items = cJSON_IsArray(root)
+                       ? root
+                       : cJSON_GetObjectItemCaseSensitive(root, "traces");
+    if (!cJSON_IsArray(items)) {
+        cJSON_Delete(root);
+        return;
+    }
+
+    const cJSON *item = nullptr;
+    cJSON_ArrayForEach(item, items) {
+        const cJSON *trace = cJSON_GetObjectItemCaseSensitive(item, "trace_id");
+        if (!cJSON_IsString(trace) || !trace->valuestring) continue;
+        std::string name;
+        const cJSON *description = cJSON_GetObjectItemCaseSensitive(item, "description_vi");
+        const cJSON *module = cJSON_GetObjectItemCaseSensitive(item, "module");
+        if (cJSON_IsString(description) && description->valuestring && description->valuestring[0]) {
+            name = description->valuestring;
+        } else if (cJSON_IsString(module) && module->valuestring && module->valuestring[0]) {
+            name = module->valuestring;
+        }
+        if (!name.empty()) sDynamicIbootNames[trace->valuestring] = name;
+    }
+    cJSON_Delete(root);
+}
+
 const char *apHashName(const char *h, int len)
 {
+    if (h && len > 0) {
+        std::string key(h, len);
+        auto found = sDynamicIbootNames.find(key);
+        if (found != sDynamicIbootNames.end()) return found->second.c_str();
+    }
     for (const ApHash &e : kApHash)
         if ((int)strlen(e.h) == len && strncmp(e.h, h, len) == 0) return e.name;
     return nullptr;
@@ -1101,29 +1146,41 @@ void openDiag(const char *text)
     lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *panel = lv_obj_create(ov);
-    lv_obj_set_size(panel, 820, 460);
+    lv_obj_set_size(panel, 820, 520);
     lv_obj_center(panel);
     lv_obj_set_style_bg_color(panel, C_PANEL, 0);
     lv_obj_set_style_border_color(panel, C_CYAN, 0);
     lv_obj_set_style_border_width(panel, 1, 0);
     lv_obj_set_style_radius(panel, 12, 0);
     lv_obj_set_style_pad_all(panel, 16, 0);
-    lv_obj_set_scroll_dir(panel, LV_DIR_VER);
+    lv_obj_set_scroll_dir(panel, LV_DIR_NONE);
 
     lv_obj_t *title = label(panel, "PHÂN TÍCH LOG", &lv_font_be_vietnam_20, C_CYAN);
     lv_obj_set_pos(title, 0, 0);
 
-    lv_obj_t *body = label(panel, text, &lv_font_be_vietnam_16, C_TEXT);
-    lv_obj_set_width(body, 820 - 2 * 16 - 8);
-    lv_label_set_long_mode(body, LV_LABEL_LONG_WRAP);
+    lv_obj_t *body = lv_obj_create(panel);
+    lv_obj_remove_style_all(body);
     lv_obj_set_pos(body, 0, 36);
+    lv_obj_set_size(body, 788, 402);
+    lv_obj_set_style_bg_color(body, C_PANEL2, 0);
+    lv_obj_set_style_bg_opa(body, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(body, 1, 0);
+    lv_obj_set_style_border_color(body, lv_color_hex(0x2A6F7C), 0);
+    lv_obj_set_style_radius(body, 8, 0);
+    lv_obj_set_style_pad_all(body, 12, 0);
+    lv_obj_set_scroll_dir(body, LV_DIR_VER);
 
-    lv_obj_t *luu = button(ov, "LƯU CHUẨN", 190, 50, lv_color_hex(0x1E7A5A), onSaveBaseline);
-    lv_obj_align(luu, LV_ALIGN_BOTTOM_MID, -270, -8);
-    lv_obj_t *so = button(ov, "SO CHUẨN", 180, 50, lv_color_hex(0x2A6A8A), onCompareBaseline);
-    lv_obj_align(so, LV_ALIGN_BOTTOM_MID, -60, -8);
-    lv_obj_t *close = button(ov, "ĐÓNG", 150, 50, C_BTN, onCloseDiag);
-    lv_obj_align(close, LV_ALIGN_BOTTOM_MID, 150, -8);
+    lv_obj_t *body_text = label(body, text, &lv_font_be_vietnam_16, C_TEXT);
+    lv_obj_set_width(body_text, 764);
+    lv_label_set_long_mode(body_text, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(body_text, 0, 0);
+
+    lv_obj_t *luu = button(panel, "LƯU CHUẨN", 190, 46, lv_color_hex(0x1E7A5A), onSaveBaseline);
+    lv_obj_align(luu, LV_ALIGN_BOTTOM_LEFT, 40, -10);
+    lv_obj_t *so = button(panel, "SO CHUẨN", 180, 46, lv_color_hex(0x2A6A8A), onCompareBaseline);
+    lv_obj_align(so, LV_ALIGN_BOTTOM_MID, 0, -10);
+    lv_obj_t *close = button(panel, "ĐÓNG", 150, 46, C_BTN, onCloseDiag);
+    lv_obj_align(close, LV_ALIGN_BOTTOM_RIGHT, -40, -10);
 }
 
 // Bấm 1 hàng -> hiện chi tiết kỹ thuật + log gốc + gợi ý của khối đó.
@@ -1153,7 +1210,7 @@ void openDiagReport(void)
     lv_obj_clear_flag(ov, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *panel = lv_obj_create(ov);
-    lv_obj_set_size(panel, 968, 432);
+    lv_obj_set_size(panel, 968, 520);
     lv_obj_align(panel, LV_ALIGN_TOP_MID, 0, 6);
     lv_obj_set_style_bg_color(panel, C_PANEL, 0);
     lv_obj_set_style_border_color(panel, C_CYAN, 0);
@@ -1170,15 +1227,22 @@ void openDiagReport(void)
     // Kết luận ngắn (màu theo trạng thái)
     lv_obj_t *verd = label(panel, s_rep.verdict, &lv_font_be_vietnam_18, lv_color_hex(stateColor(s_rep.vstate)));
     lv_obj_set_width(verd, 940);
+    lv_obj_set_height(verd, 48);
     lv_label_set_long_mode(verd, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(verd, 0, 32);
+    lv_obj_set_pos(verd, 0, 28);
 
     // Danh sách hàng (cuộn)
     lv_obj_t *list = lv_obj_create(panel);
     lv_obj_remove_style_all(list);
-    lv_obj_set_size(list, 940, 168);
-    lv_obj_set_pos(list, 0, 82);
+    lv_obj_set_size(list, 940, 190);
+    lv_obj_set_pos(list, 0, 88);
     lv_obj_set_style_pad_row(list, 6, 0);
+    lv_obj_set_style_bg_color(list, C_PANEL2, 0);
+    lv_obj_set_style_bg_opa(list, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(list, 1, 0);
+    lv_obj_set_style_border_color(list, lv_color_hex(0x2A6F7C), 0);
+    lv_obj_set_style_radius(list, 8, 0);
+    lv_obj_set_style_pad_all(list, 6, 0);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
 
@@ -1217,8 +1281,8 @@ void openDiagReport(void)
     // Ô chi tiết (bấm hàng để xem)
     lv_obj_t *dbox = lv_obj_create(panel);
     lv_obj_remove_style_all(dbox);
-    lv_obj_set_size(dbox, 940, 96);
-    lv_obj_set_pos(dbox, 0, 256);
+    lv_obj_set_size(dbox, 940, 130);
+    lv_obj_set_pos(dbox, 0, 286);
     lv_obj_set_style_bg_color(dbox, C_PANEL2, 0);
     lv_obj_set_style_bg_opa(dbox, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(dbox, 8, 0);
@@ -1518,6 +1582,7 @@ void onRootDeleted(lv_event_t *)
 
 void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 {
+    loadIbootVerifiedDb();
     if (v.root) {
         lv_obj_del(v.root);
     }
