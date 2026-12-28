@@ -111,3 +111,7 @@ CONFIG_HCC_RFFE_DIR_SCLK_GPIO=4
 CONFIG_HCC_RFFE_DIR_SDATA_GPIO=5
 # USB Mass Storage uses 512-byte SD sectors; 2048-byte buffers fit the P4 DMA pool.
 CONFIG_TINYUSB_MSC_BUFSIZE=2048
+
+# ESP-Hosted SDIO packet RX avoids runtime 64-byte-aligned DMA reallocations.
+# Streaming RX repeatedly reallocates double buffers and can assert under SD/USB memory pressure.
+CONFIG_ESP_HOSTED_SDIO_OPTIMIZATION_RX_NONE=y
