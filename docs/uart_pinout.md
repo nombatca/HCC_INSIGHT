@@ -18,15 +18,14 @@ Thiết bị đọc UART (màn **UART ANALYZE**) dùng chung mạch chuyển m�
 
 | Nhãn trên main | -> dây rig | GPIO |
 |---|---|---|
-| `TXD` / `UART_B2B_FROM_BB` | SDATA | GPIO3 (RX - nhận log) |
-| `RXD` / `UART_B2B_TO_BB` | SCLK | GPIO2 (TX - gửi, nút GỬI CR) |
+| `TXD, FROM BB` | SDATA | GPIO3 (RX - nhận log) |
+| `RXD, TO BB` | SCLK | GPIO2 (TX - gửi, nút GỬI CR) |
 
-- Điều then chốt: **dây SDATA/GPIO3 là chiều NHẬN (đọc log)**, dây SCLK/GPIO2 là chiều gửi.
-  Trên board có thể ghi `TXD`/`RXD` hoặc `TO_BB`/`FROM_BB`; cắm chân mang log boot vào SDATA.
+- Điều then chốt: **(TXD, FROM BB) nối SDATA (GPIO3)** để nhận log; **(RXD, TO BB) nối SCLK (GPIO2)** để gửi.
+  GND chung.
 - Baud 115200. Log ra là **boot log modem Qualcomm** (flashless, nạp qua PCIe + Sahara từ AP).
 - **Cần AP sống + boot** thì modem mới được nạp để có log.
-- Ghi chú: 16PM/14PM trước đây "câm" nhiều khả năng do **sai chân**, không phải fuse. Tìm net
-  `UART_B2B_FROM_BB` / `UART_B2B_TO_BB` (hoặc tương đương) trên các đời khác.
+- Ghi chú: 16PM/14PM trước đây "câm" nhiều khả năng do **sai chân**, không phải fuse.
 
 ### Samsung Galaxy S22 Ultra (SM-S908U, Snapdragon 8 Gen 1) - UART hệ thống (AP)
 Connector HDC25500:

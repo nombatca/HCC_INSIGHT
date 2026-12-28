@@ -1780,7 +1780,7 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
 
     char sub[220];
     snprintf(sub, sizeof(sub),
-             "(TXD, FROM_BB) -> SDATA (GPIO%d, RX nhận log).  (RXD, TO_BB) -> SCLK (GPIO2, TX).  1,8V + GND chung.",
+             "(TXD, FROM BB) nối SDATA(GPIO%d) - (RXD, TO BB) nối SCLK(GPIO2) - GND chung.",
              HCCUartBB::rxPin());
     lv_obj_t *lp = label(root, sub, &lv_font_be_vietnam_14, C_MUTED);
     lv_obj_set_pos(lp, M, 50);

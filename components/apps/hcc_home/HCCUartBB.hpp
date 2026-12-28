@@ -1,7 +1,7 @@
 /*
  * HCCUartBB: đọc log UART của baseband (modem) iPhone qua cổng J-DEBUG.
  *
- * Tái dùng điểm tap mạch chuyển mức của RFFE: TXD / FROM_BB nối vào dây SDATA (GPIO của RFFE, mặc định GPIO3),
+ * Tái dùng điểm tap mạch chuyển mức của RFFE: TXD / FROM BB nối vào dây SDATA (GPIO của RFFE, mặc định GPIO3),
  * DIR của shifter để mức 0 = chiều nhận (1,8 V -> 3,3 V vào P4). CHỈ NHẬN (RX) trên SDATA/GPIO3. Mượn chân qua
  * HCCRffe::claimPins() để không đụng RFFE/SPMI; trả lại khi stop().
  *
