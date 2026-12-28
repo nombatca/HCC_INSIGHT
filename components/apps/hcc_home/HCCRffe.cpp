@@ -1101,6 +1101,7 @@ const Report &report(void)
 
 static SpmiReport s_spmi;
 static volatile uint32_t s_spmi_serial = 0;
+static uint8_t s_spmi_sid_streak[16] = {};
 
 // Extended Register Read Long: SID[3:0] 0011 1bbb P, A[15:8] P, A[7:0] P, bus park, n x (D[7:0] P), bus park.
 // Trả true khi mọi byte đều đúng parity.
@@ -1238,6 +1239,20 @@ static void spmiTask(void *)
         }
         ESP_LOGI(TAG, "SPMI SCLK GPIO%d / SDATA GPIO%d%s: %d SID", s_pin_clk, s_pin_dat, sw ? " (đảo)" : "", found);
         vTaskDelay(1);
+    }
+    // Ổn định chéo giữa các lần SCAN: một SID chỉ xanh sau 2 lần liên tiếp phản hồi
+    // ổn định. Tránh một SID biến thiên/FF từng lần bị coi là thiết bị thật.
+    found = 0;
+    for (uint8_t sid = 0; sid < 16; ++sid) {
+        if (probes[sid].responded) {
+            if (s_spmi_sid_streak[sid] < 2) {
+                ++s_spmi_sid_streak[sid];
+            }
+        } else {
+            s_spmi_sid_streak[sid] = 0;
+        }
+        probes[sid].responded = s_spmi_sid_streak[sid] >= 2;
+        found += probes[sid].responded ? 1 : 0;
     }
     if (found == 0) {
         setOrientation(false);

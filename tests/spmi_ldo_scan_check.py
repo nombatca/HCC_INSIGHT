@@ -24,5 +24,6 @@ assert "r.r0 == 0xFF && r.long_ok" in source
 assert "0x0100..=FF" in source
 assert "readRegLong(sid, 0x0100, ext2, 6)" in source
 assert "không ổn định" in source
+assert "2 lần liên tiếp" in source
 
 print("PASS: SPMI scanner rebuilt with 21 BBPMU LDO rows")
