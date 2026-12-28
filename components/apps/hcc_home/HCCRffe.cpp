@@ -1163,6 +1163,19 @@ static bool probeSid(uint8_t sid, SpmiSid &r)
     }
     r.r0 = a;
     r.long_ok = readRegLong(sid, 0x0100, r.ext, 6);
+    if (r.r0 == 0xFF && r.long_ok) {
+        bool all_ff = true;
+        for (uint8_t v : r.ext) {
+            if (v != 0xFF) {
+                all_ff = false;
+                break;
+            }
+        }
+        if (all_ff) {
+            ESP_LOGW(TAG, "SPMI SID 0x%X: 0x00=FF và 0x0100..=FF - nghi bus kéo/không phản hồi, bỏ", sid);
+            return false;
+        }
+    }
     r.ldo_read_ok = 0;
     memset(r.ldo, 0, sizeof(r.ldo));
     memset(r.ldo_ok, 0, sizeof(r.ldo_ok));
