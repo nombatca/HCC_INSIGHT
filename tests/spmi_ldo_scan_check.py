@@ -22,5 +22,7 @@ assert "UIM2 1.8/3.0 V" in view
 source = (root / "components/apps/hcc_home/HCCRffe.cpp").read_text(encoding="utf-8")
 assert "r.r0 == 0xFF && r.long_ok" in source
 assert "0x0100..=FF" in source
+assert "readRegLong(sid, 0x0100, ext2, 6)" in source
+assert "không ổn định" in source
 
 print("PASS: SPMI scanner rebuilt with 21 BBPMU LDO rows")

@@ -1163,6 +1163,16 @@ static bool probeSid(uint8_t sid, SpmiSid &r)
     }
     r.r0 = a;
     r.long_ok = readRegLong(sid, 0x0100, r.ext, 6);
+    uint8_t ext2[6] = {};
+    const bool ext2_ok = readRegLong(sid, 0x0100, ext2, 6);
+    if (r.long_ok != ext2_ok) {
+        ESP_LOGW(TAG, "SPMI SID 0x%X: 0x0100.. đọc không ổn định, bỏ", sid);
+        return false;
+    }
+    if (r.long_ok && memcmp(r.ext, ext2, sizeof(r.ext)) != 0) {
+        ESP_LOGW(TAG, "SPMI SID 0x%X: 0x0100.. khác nhau hai lần, bỏ", sid);
+        return false;
+    }
     if (r.r0 == 0xFF && r.long_ok) {
         bool all_ff = true;
         for (uint8_t v : r.ext) {
