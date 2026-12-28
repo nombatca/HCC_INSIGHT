@@ -16,6 +16,7 @@
 #include "HCCPanicServer.hpp"
 #include "HCCPanicKBStore.hpp"
 #include "HCCPanicKBView.hpp"
+#include "HCCSdFilesView.hpp"
 
 // HCCMemory.cpp: operator new dùng PSRAM cho khối lớn; in RAM còn trống.
 void hccMemoryReport(const char *where);
@@ -1117,6 +1118,7 @@ void HCCHome::detachScreenObjects()
     _ud_info = nullptr;
     _ud_btn = nullptr;
     _ud_btn_label = nullptr;
+    _ud_files_btn = nullptr;
 }
 
 void HCCHome::showHome()
@@ -5922,7 +5924,7 @@ void HCCHome::showUsbDisk()
                       "Bật để máy tính thấy thẻ SD như một ổ USB (chép nhạc vào thư mục music, lấy case trong kb/v1/cases...).\n"
                       "1. Bấm BẬT USB DISK.  2. Cắm cáp vào cổng USB của chip ESP32-P4 (KHÔNG phải cổng UART dùng để flash/monitor).\n"
                       "3. Chép xong: EJECT ổ đĩa trên máy tính rồi mới bấm TẮT USB DISK.\n"
-                      "Trong lúc bật: board không dùng được thẻ SD. Cổng UART vẫn monitor bình thường.");
+                      "Trong lúc bật: máy tính đọc/ghi/xóa trực tiếp thẻ; board không truy cập thẻ. Tắt USB DISK để quản lý/xóa trên board.");
     lv_obj_align(guide, LV_ALIGN_TOP_LEFT, 28, 70);
     lv_obj_set_style_text_color(guide, lv_color_hex(0xB8C5CF), 0);
     lv_obj_set_style_text_font(guide, &lv_font_be_vietnam_16, 0);
@@ -5946,6 +5948,17 @@ void HCCHome::showUsbDisk()
     _ud_btn_label = lv_label_create(_ud_btn);
     lv_obj_center(_ud_btn_label);
     lv_obj_set_style_text_font(_ud_btn_label, &lv_font_be_vietnam_18, 0);
+
+    _ud_files_btn = lv_btn_create(_screen);
+    lv_obj_set_size(_ud_files_btn, 300, 64);
+    lv_obj_align(_ud_files_btn, LV_ALIGN_TOP_LEFT, 350, 320);
+    lv_obj_set_style_radius(_ud_files_btn, 12, 0);
+    lv_obj_set_style_bg_color(_ud_files_btn, lv_color_hex(0x2478D0), 0);
+    lv_obj_add_event_cb(_ud_files_btn, onUsbDiskFilesClicked, LV_EVENT_CLICKED, this);
+    lv_obj_t *files_label = lv_label_create(_ud_files_btn);
+    lv_label_set_text(files_label, "QUẢN LÝ TỆP TRÊN BOARD");
+    lv_obj_center(files_label);
+    lv_obj_set_style_text_font(files_label, &lv_font_be_vietnam_16, 0);
 
     lv_obj_t *back = lv_btn_create(_screen);
     lv_obj_set_size(back, 160, 52);
@@ -5993,6 +6006,10 @@ void HCCHome::refreshUsbDisk()
     lv_obj_set_style_bg_color(_ud_btn, lv_color_hex(on ? 0xC0392B : 0x2478D0), 0);
     if (busy) lv_obj_add_state(_ud_btn, LV_STATE_DISABLED);
     else lv_obj_clear_state(_ud_btn, LV_STATE_DISABLED);
+    if (_ud_files_btn != nullptr) {
+        if (st == State::Off) lv_obj_clear_state(_ud_files_btn, LV_STATE_DISABLED);
+        else lv_obj_add_state(_ud_files_btn, LV_STATE_DISABLED);
+    }
 }
 
 void HCCHome::onUsbDiskToggle(lv_event_t *event)
@@ -6007,6 +6024,23 @@ void HCCHome::onUsbDiskToggle(lv_event_t *event)
         HCCUsbDisk::requestStart();
     }
     app->refreshUsbDisk();
+}
+
+void HCCHome::onUsbDiskFilesClicked(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app == nullptr || app->_screen == nullptr) return;
+    using HCCUsbDisk::State;
+    if (HCCUsbDisk::state() != State::Off) return;
+    app->detachScreenObjects();
+    lv_obj_clean(app->_screen);
+    HCCSdFilesView::show(app->_screen, onUsbDiskFilesBack, app);
+}
+
+void HCCHome::onUsbDiskFilesBack(lv_event_t *event)
+{
+    HCCHome *app = static_cast<HCCHome *>(lv_event_get_user_data(event));
+    if (app != nullptr) app->showUsbDisk();
 }
 
 void HCCHome::onUsbDiskBack(lv_event_t *event)

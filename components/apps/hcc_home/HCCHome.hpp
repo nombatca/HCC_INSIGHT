@@ -433,6 +433,7 @@ private:
     lv_obj_t *_ud_info = nullptr;
     lv_obj_t *_ud_btn = nullptr;
     lv_obj_t *_ud_btn_label = nullptr;
+    lv_obj_t *_ud_files_btn = nullptr;
     void showUsbDisk();
     void refreshUsbDisk();
     static void onUsbDiskClicked(lv_event_t *event);
@@ -440,6 +441,8 @@ private:
     static void onUsbDiskBack(lv_event_t *event);
     static void onUsbDiskTimer(lv_timer_t *timer);
     static void onUsbDiskStateDeleted(lv_event_t *event);
+    static void onUsbDiskFilesClicked(lv_event_t *event);
+    static void onUsbDiskFilesBack(lv_event_t *event);
     // QUÉT APP RÁC (Android): liệt kê app bên thứ 3, đánh dấu nghi ngờ, gỡ 1 chạm.
     void showAppScan();
     void rebuildAppList();
