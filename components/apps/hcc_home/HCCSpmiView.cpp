@@ -3,6 +3,7 @@
 #include "HCCLayout.hpp"
 
 #include <stdio.h>
+#include <stdint.h>
 
 #include "HCCRffe.hpp"
 #include "HCCSpmiMonitorView.hpp"
@@ -23,12 +24,14 @@ const lv_color_t C_BTN = lv_color_hex(0x2A3A48);
 struct View {
     lv_obj_t *root = nullptr;
     lv_obj_t *tiles = nullptr;
+    lv_obj_t *detail = nullptr;
     lv_obj_t *summary = nullptr;
     lv_obj_t *status = nullptr;
     lv_obj_t *scan_btn = nullptr;
     lv_timer_t *timer = nullptr;
     uint32_t seen = 0;
     bool waiting = false;
+    int selected_sid = -1;
 };
 
 View v;
@@ -64,40 +67,100 @@ void setStatus(const char *t, lv_color_t c)
     lv_obj_set_style_text_color(v.status, c, 0);
 }
 
+static const char *kLdoVoltage[21] = {
+    "1.200 V", "1.100 V", "0.800 V", "0.912 V", "1.800 V",
+    "1.800 V", "0.752 V", "0.800 V", "0.800 V", "3.100 V",
+    "UIM1 1.8/3.0 V", "1.200 V", "UIM2 1.8/3.0 V", "0.624 V",
+    "1.200 V", "1.776 V", "0.744 V", "1.200 V", "0.752 V",
+    "0.912 V", "0.912 V",
+};
+
+void render(void);
+
+void onSidChoose(lv_event_t *e)
+{
+    const intptr_t sid = (intptr_t)lv_event_get_user_data(e) - 1;
+    if (sid < 0 || sid >= 16) {
+        return;
+    }
+    v.selected_sid = (int)sid;
+    render();
+}
+
 void render(void)
 {
     lv_obj_clean(v.tiles);
+    if (v.detail) {
+        lv_obj_clean(v.detail);
+    }
     const HCCRffe::SpmiReport &rep = HCCRffe::spmiReport();
     for (int sid = 0; sid < 16; ++sid) {
         const HCCRffe::SpmiSid *r = (rep.scanned && sid < (int)rep.sids.size()) ? &rep.sids[sid] : nullptr;
         const bool ok = r && r->responded;
         lv_obj_t *t = lv_obj_create(v.tiles);
         lv_obj_remove_style_all(t);
-        lv_obj_set_size(t, 228, 92);
+        lv_obj_set_size(t, 112, 72);
         lv_obj_set_style_radius(t, 12, 0);
         lv_obj_set_style_bg_opa(t, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(t, ok ? C_OK : C_IDLE, 0);
         lv_obj_set_style_pad_all(t, 10, 0);
         lv_obj_clear_flag(t, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_event_cb(t, onSidChoose, LV_EVENT_CLICKED, reinterpret_cast<void *>(intptr_t(sid + 1)));
         char b[64];
         snprintf(b, sizeof(b), "SID %d (0x%X)", sid, sid);
-        lv_obj_t *h = label(t, b, &lv_font_be_vietnam_20, C_TEXT);
+        lv_obj_t *h = label(t, b, &lv_font_be_vietnam_16, C_TEXT);
         lv_obj_align(h, LV_ALIGN_TOP_LEFT, 0, 0);
         if (ok) {
-            snprintf(b, sizeof(b), "0x00 = 0x%02X", r->r0);
-            lv_obj_t *l1 = label(t, b, &lv_font_be_vietnam_16, C_TEXT);
-            lv_obj_align(l1, LV_ALIGN_TOP_LEFT, 0, 30);
-            if (r->long_ok) {
-                snprintf(b, sizeof(b), "0x0100: %02X %02X %02X %02X %02X %02X", r->ext[0], r->ext[1], r->ext[2],
-                         r->ext[3], r->ext[4], r->ext[5]);
-            } else {
-                snprintf(b, sizeof(b), "0x0100: không đọc được");
-            }
-            lv_obj_t *l2 = label(t, b, &lv_font_be_vietnam_14, C_TEXT);
-            lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 0, 52);
+            snprintf(b, sizeof(b), "0x00=%02X  LDO %u/42", r->r0, (unsigned)r->ldo_read_ok);
+            lv_obj_t *l1 = label(t, b, &lv_font_be_vietnam_12, C_TEXT);
+            lv_obj_align(l1, LV_ALIGN_BOTTOM_LEFT, 0, 0);
         } else {
-            lv_obj_t *l1 = label(t, rep.scanned ? "Không thấy" : "Chưa quét", &lv_font_be_vietnam_16, C_MUTED);
-            lv_obj_align(l1, LV_ALIGN_TOP_LEFT, 0, 34);
+            lv_obj_t *l1 = label(t, rep.scanned ? "Không thấy" : "Chưa quét", &lv_font_be_vietnam_12, C_MUTED);
+            lv_obj_align(l1, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+        }
+    }
+    if (v.detail) {
+        lv_obj_t *title = label(v.detail, "CHI TIẾT SID / LDO", &lv_font_be_vietnam_20, C_TEXT);
+        lv_obj_set_pos(title, 12, 8);
+        if (!rep.scanned) {
+            lv_obj_t *s = label(v.detail, "Chưa quét.", &lv_font_be_vietnam_16, C_MUTED);
+            lv_obj_set_pos(s, 12, 44);
+        } else if (v.selected_sid >= 0 && v.selected_sid < (int)rep.sids.size() &&
+                   rep.sids[v.selected_sid].responded) {
+            const HCCRffe::SpmiSid &r = rep.sids[v.selected_sid];
+            char head[128];
+            snprintf(head, sizeof(head), "SID %d (0x%X)  r0=0x%02X  LDO đúng parity=%u/42",
+                     v.selected_sid, v.selected_sid, r.r0, (unsigned)r.ldo_read_ok);
+            lv_obj_t *h = label(v.detail, head, &lv_font_be_vietnam_16, C_CYAN);
+            lv_obj_set_pos(h, 12, 38);
+
+            lv_obj_t *list = lv_obj_create(v.detail);
+            lv_obj_remove_style_all(list);
+            lv_obj_set_pos(list, 12, 68);
+            lv_obj_set_size(list, 430, 280);
+            lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+            lv_obj_set_style_pad_gap(list, 2, 0);
+            lv_obj_set_scroll_dir(list, LV_DIR_VER);
+            for (int ldo = 0; ldo < 21; ++ldo) {
+                char row[180];
+                const uint16_t base = (uint16_t)(0x7000 + ldo * 0x0100);
+                const bool a = r.ldo_ok[ldo][0];
+                const bool b = r.ldo_ok[ldo][1];
+                if (a || b) {
+                    snprintf(row, sizeof(row), "LDO%02d  0x%04X=%02X%s  0x%04X=%02X%s  [tham chiếu %s]",
+                             ldo + 1, (unsigned)(base + 0x60), r.ldo[ldo][0], a ? "" : "?",
+                             (unsigned)(base + 0x61), r.ldo[ldo][1], b ? "" : "?",
+                             kLdoVoltage[ldo]);
+                } else {
+                    snprintf(row, sizeof(row), "LDO%02d  0x%04X/0x%04X  -  %s",
+                             ldo + 1, (unsigned)(base + 0x60), (unsigned)(base + 0x61), kLdoVoltage[ldo]);
+                }
+                lv_obj_t *line = label(list, row, &lv_font_be_vietnam_12, (a && b) ? C_TEXT : C_MUTED);
+                lv_obj_set_width(line, 410);
+            }
+        } else {
+            lv_obj_t *s = label(v.detail, "Chọn SID xanh để xem 21 LDO.", &lv_font_be_vietnam_16, C_MUTED);
+            lv_obj_set_pos(s, 12, 44);
         }
     }
     if (!rep.scanned) {
@@ -213,11 +276,20 @@ void show(lv_obj_t *screen, lv_event_cb_t back_cb, void *back_user)
     v.tiles = lv_obj_create(root);
     lv_obj_remove_style_all(v.tiles);
     lv_obj_set_pos(v.tiles, 24, ty);
-    lv_obj_set_size(v.tiles, 976, H - ty - 84);
+    lv_obj_set_size(v.tiles, 500, H - ty - 84);
     lv_obj_set_flex_flow(v.tiles, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_all(v.tiles, 4, 0);
     lv_obj_set_style_pad_gap(v.tiles, 10, 0);
     lv_obj_set_scroll_dir(v.tiles, LV_DIR_VER);
+
+    v.detail = lv_obj_create(root);
+    lv_obj_remove_style_all(v.detail);
+    lv_obj_set_pos(v.detail, 536, ty);
+    lv_obj_set_size(v.detail, 464, H - ty - 84);
+    lv_obj_set_style_bg_opa(v.detail, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(v.detail, lv_color_hex(0x08233A), 0);
+    lv_obj_set_style_radius(v.detail, 12, 0);
+    lv_obj_clear_flag(v.detail, LV_OBJ_FLAG_SCROLLABLE);
 
     const int yb = H - 70;
     lv_obj_t *back = button(root, "BACK", 160, C_BTN, back_cb, back_user);

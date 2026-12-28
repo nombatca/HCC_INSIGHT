@@ -1163,6 +1163,27 @@ static bool probeSid(uint8_t sid, SpmiSid &r)
     }
     r.r0 = a;
     r.long_ok = readRegLong(sid, 0x0100, r.ext, 6);
+    r.ldo_read_ok = 0;
+    memset(r.ldo, 0, sizeof(r.ldo));
+    memset(r.ldo_ok, 0, sizeof(r.ldo_ok));
+    for (int ldo = 0; ldo < 21; ++ldo) {
+        const uint16_t base = (uint16_t)(0x7000 + (ldo * 0x0100));
+        uint8_t pair[2] = {};
+        if (readRegLong(sid, (uint16_t)(base + 0x60), pair, 2)) {
+            r.ldo[ldo][0] = pair[0];
+            r.ldo_ok[ldo][0] = true;
+            r.ldo[ldo][1] = pair[1];
+            r.ldo_ok[ldo][1] = true;
+            r.ldo_read_ok += 2;
+        } else {
+            // Tách lần đọc 1 byte để biết chính xác byte nào phản hồi.
+            r.ldo_ok[ldo][0] = readReg(sid, (uint16_t)(base + 0x60), &r.ldo[ldo][0]);
+            esp_rom_delay_us(20);
+            r.ldo_ok[ldo][1] = readReg(sid, (uint16_t)(base + 0x61), &r.ldo[ldo][1]);
+            r.ldo_read_ok += r.ldo_ok[ldo][0] + r.ldo_ok[ldo][1];
+        }
+        esp_rom_delay_us(20);
+    }
     ESP_LOGI(TAG, "SPMI SID 0x%X: 0x00=0x%02X  0x0100..0x0105=%s%02X %02X %02X %02X %02X %02X", sid, a,
              r.long_ok ? "" : "? ", r.ext[0], r.ext[1], r.ext[2], r.ext[3], r.ext[4], r.ext[5]);
     return true;
