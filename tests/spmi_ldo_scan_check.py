@@ -20,10 +20,7 @@ assert "UIM1 1.8/3.0 V" in view
 assert "UIM2 1.8/3.0 V" in view
 
 source = (root / "components/apps/hcc_home/HCCRffe.cpp").read_text(encoding="utf-8")
-assert "r.r0 == 0xFF && r.long_ok" in source
-assert "0x0100..=FF" in source
-assert "readRegLong(sid, 0x0100, ext2, 6)" in source
-assert "không ổn định" in source
-assert "2 lần liên tiếp" in source
+assert "for (uint8_t sid = 0; sid < 2; ++sid)" in source
+assert "s_spmi_sid_streak" not in source
 
 print("PASS: SPMI scanner rebuilt with 21 BBPMU LDO rows")
