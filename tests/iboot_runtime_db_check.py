@@ -62,4 +62,9 @@ assert 'model = "iPhone 18"' in source
 assert 'model = "iPhone 18e"' in source
 assert 'model = "iPhone Air 2"' in source
 
+uart_view = root / "components/apps/hcc_home/HCCUartBBView.cpp"
+uart_source = uart_view.read_text(encoding="utf-8")
+assert "(TXD, FROM_BB) -> SDATA" in uart_source
+assert "(RXD, TO_BB) -> SCLK" in uart_source
+
 print("PASS: iBoot SD runtime database wiring and iPhone 17/18 replay fixture")

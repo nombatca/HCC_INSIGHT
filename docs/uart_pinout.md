@@ -18,8 +18,8 @@ Thiết bị đọc UART (màn **UART ANALYZE**) dùng chung mạch chuyển m�
 
 | Nhãn trên main | -> dây rig | GPIO |
 |---|---|---|
-| `TXD` / `UART_B2B_TO_BB` | SDATA | GPIO3 (RX - nhận log) |
-| `RXD` / `UART_B2B_FROM_BB` | SCLK | GPIO2 (TX - gửi, nút GỬI CR) |
+| `TXD` / `UART_B2B_FROM_BB` | SDATA | GPIO3 (RX - nhận log) |
+| `RXD` / `UART_B2B_TO_BB` | SCLK | GPIO2 (TX - gửi, nút GỬI CR) |
 
 - Điều then chốt: **dây SDATA/GPIO3 là chiều NHẬN (đọc log)**, dây SCLK/GPIO2 là chiều gửi.
   Trên board có thể ghi `TXD`/`RXD` hoặc `TO_BB`/`FROM_BB`; cắm chân mang log boot vào SDATA.
